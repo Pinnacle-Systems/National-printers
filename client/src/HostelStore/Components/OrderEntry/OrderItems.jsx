@@ -125,8 +125,8 @@ const OrderItems = ({
     const newRows = [...orderItems];
     let updatedRow = { ...newRows[index], [field]: value };
 
-    // Auto-fill Item Group, UOM, GSM, and HSN when item is chosen
-    if (field === "styleItemId" && value) {
+    // When Description of Goods changes or is cleared, reset styles, quantity, and auto-fill fields
+    if (field === "styleItemId") {
       const selectedItem = styleItemList?.data?.find(
         (item) => item.id === value,
       );
@@ -135,7 +135,6 @@ const OrderItems = ({
           ...updatedRow,
           itemGroupId: selectedItem.itemGroupId || "",
           uomId: selectedItem.uomId || "",
-
           hsnId: selectedItem.hsnId || "",
           price: selectedItem.price?.toFixed(2) || "",
           orderStyleItems: [],
@@ -145,8 +144,13 @@ const OrderItems = ({
       } else {
         updatedRow = {
           ...updatedRow,
+          itemGroupId: "",
+          uomId: "",
+          hsnId: "",
+          price: "",
           orderStyleItems: [],
           orderQty: "",
+          description: "",
         };
       }
     }
@@ -357,22 +361,8 @@ const OrderItems = ({
                         }
                       }
                     }}
-                    disabled={
-                      readOnly ||
-                      ((row.orderStyleItems || row.styleItems) &&
-                        (row.orderStyleItems || row.styleItems).length > 0 &&
-                        (row.orderStyleItems || row.styleItems).some(
-                          (s) => Number(s.orderQty) > 0,
-                        ))
-                    }
-                    readOnly={
-                      readOnly ||
-                      ((row.orderStyleItems || row.styleItems) &&
-                        (row.orderStyleItems || row.styleItems).length > 0 &&
-                        (row.orderStyleItems || row.styleItems).some(
-                          (s) => Number(s.orderQty) > 0,
-                        ))
-                    }
+                    disabled={true}
+                    readOnly={true}
                   />
                 </td>
 
