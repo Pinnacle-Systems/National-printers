@@ -125,6 +125,7 @@ const OrderEntryForm = ({
   const [orderQty, setOrderQty] = useState("");
   const [termsId, setTermsId] = useState("");
   const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState(null);
   const [orderItems, setOrderItems] = useState(() => createEmptyOrderItems(8));
 
   const handleOrderTypeChange = (val) => {
@@ -382,17 +383,68 @@ const OrderEntryForm = ({
             dispatchInvalidate();
 
             if (returnData.statusCode === 0) {
-              if (nextProcess == "new") {
-                setId(0);
-                setDocId("New");
-                syncFormWithDb(undefined);
-                setTimeout(() => {
-                  customerRef.current?.focus();
-                }, 100);
-              }
-              if (nextProcess == "close") {
-                onClose();
-              }
+              Swal.fire({
+                icon: "question",
+                title: "Do You Want to Print?",
+                showCancelButton: true,
+                confirmButtonText: "Yes, Print",
+                cancelButtonText: "No, Thanks [Esc]",
+                confirmButtonColor: "#3085d6",
+                cancelButtonColor: "#6b7280",
+                focusConfirm: true,
+                allowEnterKey: true,
+                allowEscapeKey: true,
+                didOpen: () => {
+                  const confirmButton = Swal.getConfirmButton();
+                  const cancelButton = Swal.getCancelButton();
+
+                  if (confirmButton) {
+                    confirmButton.focus();
+
+                    confirmButton.addEventListener("keydown", (e) => {
+                      if (e.key === "Tab" && !e.shiftKey) {
+                        e.preventDefault();
+                        cancelButton?.focus();
+                      }
+                    });
+                  }
+
+                  if (cancelButton) {
+                    cancelButton.addEventListener("keydown", (e) => {
+                      if (e.key === "Tab" && e.shiftKey) {
+                        e.preventDefault();
+                        confirmButton?.focus();
+                      }
+                    });
+                  }
+                },
+              }).then((result) => {
+                if (result.isConfirmed) {
+                  // User clicked "Yes, Print"
+                  setPrintModalOpen(true);
+                  if (returnData?.data?.id) {
+                    setId(returnData.data.id);
+                  }
+                  if (returnData?.data?.docId) {
+                    setDocId(returnData.data.docId);
+                  }
+                  setPendingAction(nextProcess);
+                } else {
+                  // User clicked "No, Thanks" - proceed with normal flow
+                  if (nextProcess == "new") {
+                    setId(0);
+                    setDocId("New");
+                    syncFormWithDb(undefined);
+
+                    setTimeout(() => {
+                      customerRef.current?.focus();
+                    }, 300);
+                  }
+                  if (nextProcess == "close") {
+                    onClose();
+                  }
+                }
+              });
             } else {
               Swal.fire({
                 icon: "error",
@@ -500,7 +552,7 @@ const OrderEntryForm = ({
         errors.push(`Row ${rowIndex}: Order Qty must be greater than 0`);
       }
       if (!item.styleItemId) {
-        errors.push(`Row ${rowIndex}: Style is required`);
+        errors.push(`Row ${rowIndex}: Description of Goods is required`);
       }
 
       if (!item.uomId) {
@@ -509,10 +561,16 @@ const OrderEntryForm = ({
 
       // If orderStyleItems are present, validate styles
       const styleItemsList = item.orderStyleItems || item.styleItems || [];
-      if (styleItemsList && styleItemsList.length > 0) {
+      if (!styleItemsList || styleItemsList.length === 0) {
+        errors.push(`Row ${rowIndex}: At least one Style is required.`);
+      } else {
         const seenStyleCombos = new Set();
         styleItemsList.forEach((st, sIdx) => {
-          if (st.styleId) {
+          if (!st.styleId) {
+            errors.push(
+              `Row ${rowIndex}, Style #${sIdx + 1}: Style selection is required.`,
+            );
+          } else {
             const comboKey = `${st.styleId}-${st.trackingType || "Size"}`;
             if (seenStyleCombos.has(comboKey)) {
               errors.push(
@@ -538,12 +596,6 @@ const OrderEntryForm = ({
               `Style #${sIdx + 1}`;
             errors.push(
               `Row ${rowIndex}, ${styleName}: Style Quantity must be greater than 0.`,
-            );
-          }
-
-          if (!st.styleId && Number(st.orderQty) > 0) {
-            errors.push(
-              `Row ${rowIndex}, Style ${sIdx + 1}: Style selection is required.`,
             );
           }
           const sBreakup = st.sizeBreakup || [];
@@ -614,126 +666,6 @@ const OrderEntryForm = ({
             }
           }
         });
-      } else {
-        // Check unique sizes for tracking types with size selection
-        if (
-          item.trackingType === "Size" ||
-          item.trackingType === "Size + Barcode"
-        ) {
-          const selectedSizes = rawBreakup
-            ?.map((s) => s.sizeId)
-            ?.filter(
-              (sizeId) =>
-                sizeId !== undefined && sizeId !== null && sizeId !== "",
-            );
-
-          if (selectedSizes && selectedSizes.length > 0) {
-            const uniqueSizes = new Set(selectedSizes);
-            if (selectedSizes.length !== uniqueSizes.size) {
-              errors.push(
-                `Row ${rowIndex}: You have selected the same size multiple times. Each row must have a unique size.`,
-              );
-            }
-          }
-        }
-
-        // Tracking Type: Size
-        if (item.trackingType === "Size") {
-          const rowsWithSize = rawBreakup.filter(
-            (s) =>
-              s.sizeId !== undefined && s.sizeId !== null && s.sizeId !== "",
-          );
-
-          if (rowsWithSize.length === 0) {
-            errors.push(`Row ${rowIndex}: At least one size must be selected.`);
-          } else {
-            for (let i = 0; i < rawBreakup.length; i++) {
-              const s = rawBreakup[i];
-              const hasSize =
-                s.sizeId !== undefined && s.sizeId !== null && s.sizeId !== "";
-              const hasQty =
-                s.qty !== undefined &&
-                s.qty !== null &&
-                String(s.qty).trim() !== "" &&
-                Number(s.qty) > 0;
-
-              if (hasSize && !hasQty) {
-                errors.push(
-                  `Row ${rowIndex}: Qty is mandatory and must be greater than 0 for selected size at row ${i + 1}.`,
-                );
-              }
-
-              if (!hasSize && hasQty) {
-                errors.push(
-                  `Row ${rowIndex}: Size is required for row ${i + 1} where Qty is entered.`,
-                );
-              }
-            }
-          }
-        }
-
-        // Tracking Type: Size + Barcode
-        if (item.trackingType === "Size + Barcode") {
-          let hasAnyFilled = false;
-          for (let i = 0; i < rawBreakup.length; i++) {
-            const s = rawBreakup[i];
-            const hasSize =
-              s.sizeId !== undefined && s.sizeId !== null && s.sizeId !== "";
-            const hasFrom =
-              s.barcodeFrom && String(s.barcodeFrom).trim() !== "";
-            const hasTo = s.barcodeTo && String(s.barcodeTo).trim() !== "";
-            const hasQty =
-              s.qty !== undefined &&
-              s.qty !== null &&
-              String(s.qty).trim() !== "" &&
-              Number(s.qty) > 0;
-
-            if (hasSize || hasFrom || hasTo || hasQty) {
-              hasAnyFilled = true;
-              if (!(hasSize && hasFrom && hasTo && hasQty)) {
-                errors.push(
-                  `Row ${rowIndex}: Size, Barcode From, Barcode To, and Qty are all mandatory for row ${i + 1}.`,
-                );
-              }
-            }
-          }
-
-          if (!hasAnyFilled) {
-            errors.push(
-              `Row ${rowIndex}: At least one row with Size, Barcode From, Barcode To, and Qty is required.`,
-            );
-          }
-        }
-
-        // Tracking Type: Barcode
-        if (item.trackingType === "Barcode") {
-          let hasAnyFilled = false;
-          for (let i = 0; i < rawBreakup.length; i++) {
-            const s = rawBreakup[i];
-            const hasFrom =
-              s.barcodeFrom && String(s.barcodeFrom).trim() !== "";
-            const hasTo = s.barcodeTo && String(s.barcodeTo).trim() !== "";
-            const hasQty =
-              s.qty !== undefined &&
-              s.qty !== null &&
-              String(s.qty).trim() !== "" &&
-              Number(s.qty) !== 0;
-
-            if (hasFrom || hasTo || hasQty) {
-              hasAnyFilled = true;
-              if (!(hasFrom && hasTo && hasQty)) {
-                errors.push(
-                  `Row ${rowIndex}: Barcode From, Barcode To and Qty are mandatory for row ${i + 1}.`,
-                );
-              }
-            }
-          }
-          if (!hasAnyFilled) {
-            errors.push(
-              `Row ${rowIndex}: At least one row with Barcode From, Barcode To and Qty is required.`,
-            );
-          }
-        }
       }
     });
 
@@ -749,7 +681,10 @@ const OrderEntryForm = ({
         condition: !data.productionType,
         title: "Production Type is required!",
       },
-      { condition: !data.deliveryDate, title: "Delivery Date is required!" },
+      {
+        condition: data.orderType === "ORDER" && !data.deliveryDate,
+        title: "Delivery Date is required!",
+      },
       {
         condition: data.orderType === "ORDER" && !data.customerId,
         title: "Customer is required!",
@@ -944,6 +879,8 @@ const OrderEntryForm = ({
     }
   };
 
+  let gridDisable = !customerId && !orderBranchId;
+
   const headerContent = (
     <div className="flex flex-col md:flex-row gap-2">
       <div className="flex-none border border-slate-200 p-2 bg-white rounded-md shadow-sm">
@@ -954,7 +891,7 @@ const OrderEntryForm = ({
           <div className="w-32">
             <ReusableInput label="Order Entry No" readOnly value={docId} />
           </div>
-          <div className="w-32">
+          <div className="w-28">
             <ReusableInput
               label="Order Entry Date"
               value={docDate}
@@ -964,7 +901,7 @@ const OrderEntryForm = ({
               disabled
             />
           </div>
-          <div className="w-32">
+          <div className="w-28">
             <ReusableInput
               label="User Date"
               value={userDate}
@@ -1005,12 +942,12 @@ const OrderEntryForm = ({
               disabled={childRecord.current > 0 || isReadOnly}
             />
           </div>
-          <div className="w-32">
+          <div className="w-28">
             <DateInputNew
               name="Delivery Date"
               value={deliveryDate}
               setValue={setDeliveryDate}
-              required={true}
+              required={orderType === "ORDER"}
               disabled={childRecord.current > 0 || isReadOnly}
               type={"date"}
             />
@@ -1047,7 +984,7 @@ const OrderEntryForm = ({
                   disabled={childRecord.current > 0 || isReadOnly}
                 />
               </div>
-              <div className="col-span-3">
+              <div className="col-span-4">
                 <TextInput
                   name="Contact Person"
                   value={findFromList(
@@ -1058,7 +995,7 @@ const OrderEntryForm = ({
                   disabled={true}
                 />
               </div>
-              <div className="col-span-3">
+              <div className="col-span-2">
                 <TextInput
                   name="Phone"
                   value={findFromList(
@@ -1601,7 +1538,21 @@ const OrderEntryForm = ({
       {printModalOpen && (
         <Modal
           isOpen={printModalOpen}
-          onClose={() => setPrintModalOpen(false)}
+          onClose={() => {
+            setPrintModalOpen(false);
+            if (pendingAction === "new") {
+              setId(0);
+              setDocId("New");
+              syncFormWithDb(undefined);
+              setTimeout(() => {
+                customerRef.current?.focus();
+              }, 100);
+            }
+            if (pendingAction === "close") {
+              onClose();
+            }
+            setPendingAction(null);
+          }}
           widthClass="w-[90%] h-[90%]"
         >
           <PDFViewer className="w-full h-full border-none">
@@ -1610,7 +1561,7 @@ const OrderEntryForm = ({
               customerDetails={customerList?.data?.find(
                 (c) => c.id === customerId,
               )}
-              branchData={branchList?.data?.find((b) => b.id === branchId)}
+              branchData={branchList?.data?.find((b) => b.id === orderBranchId)}
               styleItemList={styleItemList?.data}
               styleMasterList={styleMasterList?.data}
               sizeList={sizeList?.data}
@@ -1636,7 +1587,7 @@ const OrderEntryForm = ({
           <OrderItems
             orderItems={orderItems}
             setOrderItems={setOrderItems}
-            readOnly={isReadOnly || childRecord.current > 0}
+            readOnly={isReadOnly || childRecord.current > 0 || gridDisable}
             styleItemList={styleItemList}
             sizeList={sizeList}
             uomList={uomList}

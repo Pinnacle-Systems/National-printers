@@ -32,6 +32,7 @@ export default function Form({ onSuccess, defaultName = "" }) {
   const [isPoWise, setIsPowise] = useState(false);
   const [active, setActive] = useState(true);
   const [hidePrintFormat, setHidePrintFormat] = useState(false);
+  const [noneType, setNoneType] = useState(false);
   const { refs, handlers, focusFirstInput } = useFormKeyboardNavigation();
 
   const [searchValue, setSearchValue] = useState("");
@@ -65,6 +66,7 @@ export default function Form({ onSuccess, defaultName = "" }) {
       setIsPowise(id ? (data?.isPoWise ? data.isPoWise : false) : false);
       setActive(id ? (data?.active ? data.active : false) : true);
       setHidePrintFormat(data?.hidePrintFormat ? data?.hidePrintFormat : false);
+      setNoneType(data?.noneType ? data?.noneType : false);
       childRecord.current = data?.childRecord ? data?.childRecord : 0;
     },
     [id],
@@ -79,6 +81,7 @@ export default function Form({ onSuccess, defaultName = "" }) {
     name,
     active,
     hidePrintFormat,
+    noneType,
     companyId: secureLocalStorage.getItem(
       sessionStorage.getItem("sessionId") + "userCompanyId",
     ),
@@ -224,6 +227,7 @@ export default function Form({ onSuccess, defaultName = "" }) {
     setReadOnly(false);
     syncFormWithDb(undefined);
     setHidePrintFormat(false);
+    setNoneType(false);
   };
 
   const ACTIVE = (
@@ -319,14 +323,27 @@ export default function Form({ onSuccess, defaultName = "" }) {
                       disabled={childRecord.current > 0}
                     />
                   </div>
-                  <div className="my-6 flex items-center">
-                    <CheckBoxNew
-                      name="Hide in PDF"
-                      value={hidePrintFormat}
-                      setValue={setHidePrintFormat}
-                      readOnly={readOnly}
-                    />
+                  <div className="my-6 flex items-center gap-x-4">
+                    <div>
+                      {" "}
+                      <CheckBoxNew
+                        name="Hide in PDF"
+                        value={hidePrintFormat}
+                        setValue={setHidePrintFormat}
+                        readOnly={readOnly}
+                      />
+                    </div>
+
+                    <div>
+                      <CheckBoxNew
+                        name="None Category"
+                        value={noneType}
+                        setValue={setNoneType}
+                        readOnly={readOnly}
+                      />
+                    </div>
                   </div>
+                  <div className=" flex items-center"></div>
                 </div>
 
                 <ToggleButton

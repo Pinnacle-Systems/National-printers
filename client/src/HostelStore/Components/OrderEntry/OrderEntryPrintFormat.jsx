@@ -15,7 +15,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 40,
     fontSize: 8,
-    color: "#333",
+    color: "#000",
     fontFamily: "Helvetica",
     backgroundColor: "#fff",
     display: "flex",
@@ -75,8 +75,8 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   officeText: {
-    fontSize: 5.8,
-    color: "#333",
+    fontSize: 8,
+    color: "#000",
     lineHeight: 1.25,
   },
   emailRow: {
@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   },
   emailLabel: {
     fontSize: 5.8,
-    color: "#333",
+    color: "#000",
   },
   emailList: {
     flexDirection: "column",
@@ -129,17 +129,18 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "bold",
     color: "#1a1a2e",
+    textAlign: "center",
   },
   sectionBody: { padding: 8 },
   partyName: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: "bold",
-    color: "#000",
+    color: "#282828",
     marginBottom: 4,
   },
-  partyAddr: { fontSize: 9, color: "#555", lineHeight: 1.4, marginBottom: 6 },
+  partyAddr: { fontSize: 9, color: "#000", lineHeight: 1.4, marginBottom: 6 },
   labelValueRow: { flexDirection: "row", marginBottom: 2 },
-  label: { width: 80, fontSize: 9, color: "#888" },
+  label: { width: 80, fontSize: 9, color: "#000" },
   value: { flex: 1, fontSize: 9, color: "#000", fontWeight: "bold" },
 
   table: {
@@ -279,7 +280,7 @@ const styles = StyleSheet.create({
     border: "1 solid #eee",
     borderRadius: 4,
   },
-  noteContent: { padding: 8, fontSize: 7.5, color: "#555", lineHeight: 1.4 },
+  noteContent: { padding: 8, fontSize: 7.5, color: "#000", lineHeight: 1.4 },
 
   footer: {
     position: "absolute",
@@ -290,7 +291,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     textAlign: "center",
     fontSize: 7,
-    color: "#999",
+    color: "#000",
   },
 });
 
@@ -313,6 +314,7 @@ const OrderEntryPrintFormat = ({
     const item = list.find((i) => i.id === id);
     return item ? item.name : "-";
   };
+  console.log(branchData, "datacheck");
 
   return (
     <Document>
@@ -407,39 +409,90 @@ const OrderEntryPrintFormat = ({
             </View>
           </View>
           <View style={styles.box}>
-            <Text style={styles.sectionHeader}>CUSTOMER DETAILS</Text>
-            <View style={styles.sectionBody}>
-              <Text style={styles.partyName}>
-                {customerDetails?.name || ""}
-              </Text>
-              <Text style={styles.partyAddr}>
-                {customerDetails?.address || ""}
-              </Text>
-              <View style={styles.labelValueRow}>
-                <Text style={styles.label}>GST</Text>
-                <Text style={styles.value}>
-                  : {customerDetails?.gstNo || ""}
-                </Text>
-              </View>
-              <View style={styles.labelValueRow}>
-                <Text style={styles.label}>Contact Person</Text>
-                <Text style={styles.value}>
-                  : {customerDetails?.contactPersonName || ""}
-                </Text>
-              </View>
-              <View style={styles.labelValueRow}>
-                <Text style={styles.label}>Mobile No</Text>
-                <Text style={styles.value}>
-                  : {customerDetails?.contactNumber || ""}
-                </Text>
-              </View>
-              <View style={styles.labelValueRow}>
-                <Text style={styles.label}>Email</Text>
-                <Text style={styles.value}>
-                  : {customerDetails?.contactPersonEmail || ""}
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.sectionHeader}>
+              {data?.orderType == "ORDER"
+                ? "CUSTOMER DETAILS"
+                : "BRANCH DETAILS"}
+            </Text>
+            {data?.orderType == "ORDER" ? (
+              <>
+                {" "}
+                <View style={styles.sectionBody}>
+                  <Text style={styles.partyName}>
+                    {customerDetails?.name || ""}
+                  </Text>
+                  <Text style={styles.partyAddr}>
+                    {customerDetails?.address
+                      ? customerDetails.address
+                          .split(/[\r\n]+/)
+                          .map((line) => line.trim().replace(/,\s*$/, ""))
+                          .filter(Boolean)
+                          .join(", ")
+                      : ""}
+                  </Text>
+                  <View style={styles.labelValueRow}>
+                    <Text style={styles.label}>GST No</Text>
+                    <Text style={styles.value}>
+                      : {customerDetails?.gstNo || ""}
+                    </Text>
+                  </View>
+                  <View style={styles.labelValueRow}>
+                    <Text style={styles.label}>Contact Person</Text>
+                    <Text style={styles.value}>
+                      : {customerDetails?.contactPersonName || ""}
+                    </Text>
+                  </View>
+                  <View style={styles.labelValueRow}>
+                    <Text style={styles.label}>Mobile No</Text>
+                    <Text style={styles.value}>
+                      : {customerDetails?.contactNumber || ""}
+                    </Text>
+                  </View>
+                  <View style={styles.labelValueRow}>
+                    <Text style={styles.label}>Email</Text>
+                    <Text style={styles.value}>
+                      : {customerDetails?.contactPersonEmail || ""}
+                    </Text>
+                  </View>
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.sectionBody}>
+                  <Text style={styles.partyName}>
+                    {branchData?.branchName || ""}
+                  </Text>
+                  <Text style={styles.partyAddr}>
+                    {branchData?.address
+                      ? branchData?.address
+                          .split(/[\r\n]+/)
+                          .map((line) => line.trim().replace(/,\s*$/, ""))
+                          .filter(Boolean)
+                          .join(", ")
+                      : ""}
+                  </Text>
+
+                  <View style={styles.labelValueRow}>
+                    <Text style={styles.label}>Contact Person</Text>
+                    <Text style={styles.value}>
+                      : {branchData?.contactName || ""}
+                    </Text>
+                  </View>
+                  <View style={styles.labelValueRow}>
+                    <Text style={styles.label}>Mobile No</Text>
+                    <Text style={styles.value}>
+                      : {branchData?.contactMobile || ""}
+                    </Text>
+                  </View>
+                  <View style={styles.labelValueRow}>
+                    <Text style={styles.label}>Email</Text>
+                    <Text style={styles.value}>
+                      : {branchData?.contactEmail || ""}
+                    </Text>
+                  </View>
+                </View>
+              </>
+            )}
           </View>
         </View>
 
@@ -549,15 +602,23 @@ const OrderEntryPrintFormat = ({
                                       : `${sb.barcodeFrom} - ${sb.barcodeTo}`
                                     : "";
 
+                                  // If only Hide printformat is true for both style and size, hide the qty also
+                                  const hideBoth =
+                                    hideStyleName && hideSizeName;
+
                                   if (trackingType === "Barcode") {
                                     return `${range} / ${qty}`;
                                   }
                                   if (trackingType === "Size") {
+                                    if (hideBoth) return "";
                                     return hideSizeName
                                       ? `${qty}`
                                       : `${size}/${qty}`;
                                   }
                                   if (trackingType === "Size + Barcode") {
+                                    if (hideBoth) {
+                                      return range ? `${range}` : "";
+                                    }
                                     if (hideSizeName) {
                                       return range
                                         ? `${range} / ${qty}`
@@ -565,6 +626,7 @@ const OrderEntryPrintFormat = ({
                                     }
                                     return `${size}${range ? ` (${range})` : ""}/${qty}`;
                                   }
+                                  if (hideBoth) return "";
                                   return hideSizeName
                                     ? `${qty}`
                                     : `${size}/${qty}`;
@@ -579,10 +641,14 @@ const OrderEntryPrintFormat = ({
                               const headerText = hideStyleName
                                 ? isNoneType
                                   ? ""
-                                  : `• (${trackingType}):`
+                                  : breakupText
+                                    ? `• (${trackingType}):`
+                                    : ""
                                 : isNoneType
                                   ? `• ${styleName}:`
                                   : `• ${styleName} (${trackingType}):`;
+
+                              if (!headerText && !breakupText) return null;
 
                               return (
                                 <View
@@ -604,7 +670,7 @@ const OrderEntryPrintFormat = ({
                                     <Text
                                       style={{
                                         fontSize: 7.5,
-                                        color: "#555",
+                                        color: "#000",
                                         paddingLeft: headerText ? 6 : 2,
                                       }}
                                     >
@@ -625,52 +691,60 @@ const OrderEntryPrintFormat = ({
                         (sb) => (Number(sb.qty) || 0) > 0,
                       );
                       if (legacyBreakup.length > 0) {
+                        const legacyStyleObj = getStyleObj(item);
+                        const legacyHideStyle = Boolean(
+                          legacyStyleObj?.hidePrintFormat,
+                        );
+                        const legacyBreakupText = legacyBreakup
+                          .map((sb) => {
+                            const sizeObj = getSizeObj(sb);
+                            const hideSizeName = Boolean(
+                              sizeObj?.hidePrintFormat,
+                            );
+                            const size =
+                              sb.Size?.name || getName(sb.sizeId, sizeList);
+                            const qty = Number(sb.qty);
+                            const range = sb.barcodeFrom
+                              ? sb.barcodeFrom === sb.barcodeTo
+                                ? `${sb.barcodeFrom}`
+                                : `${sb.barcodeFrom}-${sb.barcodeTo}`
+                              : "";
+
+                            const hideBoth = legacyHideStyle && hideSizeName;
+
+                            if (item.trackingType === "Barcode")
+                              return `${range}/${qty}`;
+                            if (
+                              item.trackingType === "Size Template" ||
+                              item.trackingType === "Size"
+                            ) {
+                              if (hideBoth) return "";
+                              return hideSizeName ? `${qty}` : `${size}/${qty}`;
+                            }
+                            if (
+                              item.trackingType === "Size Template + Barcode" ||
+                              item.trackingType === "Size + Barcode"
+                            ) {
+                              if (hideBoth) {
+                                return range ? `${range}` : "";
+                              }
+                              if (hideSizeName) {
+                                return range ? `${range}/${qty}` : `${qty}`;
+                              }
+                              return `${size}${range ? ` (${range})` : ""}/${qty}`;
+                            }
+                            if (hideBoth) return "";
+                            return hideSizeName ? `${qty}` : `${size}/${qty}`;
+                          })
+                          .filter(Boolean)
+                          .join("  |  ");
+
+                        if (!legacyBreakupText) return null;
+
                         return (
                           <View style={{ marginTop: 2 }}>
-                            <Text style={{ fontSize: 7.5, color: "#555" }}>
-                              {legacyBreakup
-                                .map((sb) => {
-                                  const sizeObj = getSizeObj(sb);
-                                  const hideSizeName = Boolean(
-                                    sizeObj?.hidePrintFormat,
-                                  );
-                                  const size =
-                                    sb.Size?.name ||
-                                    getName(sb.sizeId, sizeList);
-                                  const qty = Number(sb.qty);
-                                  const range = sb.barcodeFrom
-                                    ? sb.barcodeFrom === sb.barcodeTo
-                                      ? `${sb.barcodeFrom}`
-                                      : `${sb.barcodeFrom}-${sb.barcodeTo}`
-                                    : "";
-
-                                  if (item.trackingType === "Barcode")
-                                    return `${range}/${qty}`;
-                                  if (
-                                    item.trackingType === "Size Template" ||
-                                    item.trackingType === "Size"
-                                  )
-                                    return hideSizeName
-                                      ? `${qty}`
-                                      : `${size}/${qty}`;
-                                  if (
-                                    item.trackingType ===
-                                      "Size Template + Barcode" ||
-                                    item.trackingType === "Size + Barcode"
-                                  ) {
-                                    if (hideSizeName) {
-                                      return range
-                                        ? `${range}/${qty}`
-                                        : `${qty}`;
-                                    }
-                                    return `${size}${range ? ` (${range})` : ""}/${qty}`;
-                                  }
-                                  return hideSizeName
-                                    ? `${qty}`
-                                    : `${size}/${qty}`;
-                                })
-                                .filter(Boolean)
-                                .join("  |  ")}
+                            <Text style={{ fontSize: 7.5, color: "#000" }}>
+                              {legacyBreakupText}
                             </Text>
                           </View>
                         );
@@ -737,7 +811,7 @@ const OrderEntryPrintFormat = ({
           <View style={styles.footerCard}>
             <Text style={styles.sectionHeader}>REMARKS</Text>
             <View style={styles.sectionBody}>
-              <Text style={{ fontSize: 7, color: "#444", lineHeight: 1.4 }}>
+              <Text style={{ fontSize: 7, color: "#000", lineHeight: 1.4 }}>
                 {data?.remarks || ""}
               </Text>
             </View>

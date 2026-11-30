@@ -1668,6 +1668,7 @@ model Size {
   Company                Company?                 @relation(fields: [companyId], references: [id])
   companyId              Int?
   hidePrintFormat        Boolean?                 @default(false)
+  noneType               Boolean?                 @default(false)
   sizeTemplateLists      SizeTemplateList[]
   poItems                PoItems[]
   purchaseCancelItems    PurchaseCancelItems[]

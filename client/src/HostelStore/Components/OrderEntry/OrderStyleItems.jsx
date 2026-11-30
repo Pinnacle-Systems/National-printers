@@ -46,9 +46,12 @@ const OrderStyleItems = ({
   const { data: sizeList } = useGetSizeMasterQuery({
     params: { companyId },
   });
-  const { data: sizeTemplateList } = useGetSizeTemplateQuery({
-    params: { companyId },
-  });
+
+  let sizeDataList = sizeList?.data?.filter((val) => val?.noneType === false);
+  let noneSizeList = sizeList?.data?.filter((val) => val?.noneType === true);
+  console.log(noneSizeList, "noneSizeList");
+  console.log(sizeList, "sizeList");
+
   const [triggerGetTemplateById] = useLazyGetSizeTemplateByIdQuery();
 
   const [styleRows, setStyleRows] = useState([]);
@@ -145,7 +148,10 @@ const OrderStyleItems = ({
   };
 
   // Focus child breakup row's first field after adding a row
-  const focusBreakupRowFirstField = (rowIndex, trackingType = currentTrackingType) => {
+  const focusBreakupRowFirstField = (
+    rowIndex,
+    trackingType = currentTrackingType,
+  ) => {
     let targetId = "";
     if (trackingType === "Size" || trackingType === "None") {
       targetId = `sizeId-input-${rowIndex}`;
@@ -166,7 +172,13 @@ const OrderStyleItems = ({
   };
 
   // Filter styles matching the selected Description of Goods (styleItemId)
+  // Also preserve any styles currently assigned to styleRows so existing selections always display
   const filteredStyles = (styleMasterList?.data || []).filter((item) => {
+    const isCurrentlyAssigned = styleRows.some(
+      (r) => r.styleId && String(r.styleId) === String(item.id),
+    );
+    if (isCurrentlyAssigned) return true;
+
     if (!parentItem?.styleItemId) return true;
     if (item.styleItemId) {
       return String(item.styleItemId) === String(parentItem.styleItemId);
@@ -174,8 +186,7 @@ const OrderStyleItems = ({
     return false;
   });
 
-  const availableStyles =
-    filteredStyles.length > 0 ? filteredStyles : styleMasterList?.data || [];
+  const availableStyles = filteredStyles.length > 0 ? filteredStyles : [];
 
   // Add a new style row on the left side
   const handleAddStyleRow = () => {
@@ -364,10 +375,7 @@ const OrderStyleItems = ({
       const currentRow = { ...updated[activeStyleIndex] };
       const currentBreakup = currentRow.sizeBreakup || [];
       const newIndex = currentBreakup.length;
-      currentRow.sizeBreakup = [
-        ...currentBreakup,
-        createEmptyBreakupRow(),
-      ];
+      currentRow.sizeBreakup = [...currentBreakup, createEmptyBreakupRow()];
       updated[activeStyleIndex] = currentRow;
 
       setTimeout(() => {
@@ -427,25 +435,52 @@ const OrderStyleItems = ({
 
   // Save and close
   const handleDone = () => {
-    const validStyles = styleRows
-      .map((r) => {
-        if (r.trackingType === "None") {
-          const firstRow = (r.sizeBreakup || [])[0] || createEmptyBreakupRow();
-          const singleBreakup = [firstRow];
-          return {
-            ...r,
-            sizeBreakup: singleBreakup,
-            orderQty: Number(firstRow.qty) || 0,
-          };
-        }
-        return r;
-      })
-      .filter((r) => r.styleId || Number(r.orderQty) > 0);
+    // If no styles are configured at all, close without saving or blocking
+    const hasAnyConfigured = styleRows.some(
+      (r) => r.styleId || Number(r.orderQty) > 0,
+    );
+
+    if (!hasAnyConfigured) {
+      onSaveStyles([], 0);
+      onClose();
+      return;
+    }
+
+    // Filter to rows that have either a style chosen or quantity entered
+    const configuredStyles = styleRows.filter(
+      (r) => r.styleId || Number(r.orderQty) > 0,
+    );
+
+    // Validate: every configured style row must have a Style selected
+    for (let i = 0; i < configuredStyles.length; i++) {
+      const st = configuredStyles[i];
+      if (!st.styleId) {
+        Swal.fire({
+          icon: "warning",
+          title: "Style is required",
+          text: `Please select a Style for Style #${i + 1}.`,
+        });
+        return;
+      }
+    }
+
+    const validStyles = configuredStyles.map((r) => {
+      if (r.trackingType === "None") {
+        const firstRow = (r.sizeBreakup || [])[0] || createEmptyBreakupRow();
+        const singleBreakup = [firstRow];
+        return {
+          ...r,
+          sizeBreakup: singleBreakup,
+          orderQty: Number(firstRow.qty) || 0,
+        };
+      }
+      return r;
+    });
 
     // Validate: all configured styles must have orderQty > 0
     for (let i = 0; i < validStyles.length; i++) {
       const st = validStyles[i];
-      if (st.styleId && (!st.orderQty || Number(st.orderQty) <= 0)) {
+      if (!st.orderQty || Number(st.orderQty) <= 0) {
         const styleName =
           findFromList(st.styleId, styleMasterList?.data, "name") ||
           `Style #${i + 1}`;
@@ -461,7 +496,9 @@ const OrderStyleItems = ({
     // Validate: each breakup row with size or barcode must have qty > 0
     for (let i = 0; i < validStyles.length; i++) {
       const st = validStyles[i];
-      if (!st.styleId) continue;
+      const styleName =
+        findFromList(st.styleId, styleMasterList?.data, "name") ||
+        `Style #${i + 1}`;
       const breakups = st.sizeBreakup || [];
       for (let bIdx = 0; bIdx < breakups.length; bIdx++) {
         const b = breakups[bIdx];
@@ -470,9 +507,6 @@ const OrderStyleItems = ({
         const hasBarcode = Boolean(b.barcodeFrom || b.barcodeTo);
         if (hasSize || hasBarcode) {
           if (!b.qty || Number(b.qty) <= 0) {
-            const styleName =
-              findFromList(st.styleId, styleMasterList?.data, "name") ||
-              `Style #${i + 1}`;
             Swal.fire({
               icon: "warning",
               title: "Invalid Quantity",
@@ -575,7 +609,8 @@ const OrderStyleItems = ({
 
                 // Check 2: Size and Size + Barcode: Sizes must be unique across rows for the same style
                 if (
-                  (currentType === "Size" || currentType === "Size + Barcode") &&
+                  (currentType === "Size" ||
+                    currentType === "Size + Barcode") &&
                   (otherType === "Size" || otherType === "Size + Barcode")
                 ) {
                   const otherSizes = new Set(
@@ -615,6 +650,42 @@ const OrderStyleItems = ({
     onClose();
   };
 
+  // Close handler for Close icon (✕ / Esc / backdrop)
+  // Keeps and saves configured styles without blocking validations so user data is not reset
+  const handleClose = () => {
+    const configuredStyles = styleRows
+      .filter((r) => r.styleId || Number(r.orderQty) > 0)
+      .map((r) => {
+        if (r.trackingType === "None") {
+          const firstRow = (r.sizeBreakup || [])[0] || createEmptyBreakupRow();
+          const singleBreakup = [firstRow];
+          return {
+            ...r,
+            sizeBreakup: singleBreakup,
+            orderQty: Number(firstRow.qty) || 0,
+          };
+        }
+        const breakup = r.sizeBreakup || [];
+        const calcQty =
+          r.orderQty !== undefined && r.orderQty !== null && r.orderQty !== ""
+            ? Number(r.orderQty)
+            : breakup.reduce((sum, b) => sum + (Number(b.qty) || 0), 0);
+        return {
+          ...r,
+          orderQty: calcQty,
+        };
+      });
+
+    if (configuredStyles.length > 0) {
+      const totalQty = configuredStyles.reduce(
+        (sum, r) => sum + (Number(r.orderQty) || 0),
+        0,
+      );
+      onSaveStyles(configuredStyles, totalQty);
+    }
+    onClose();
+  };
+
   const activeStyle = styleRows[activeStyleIndex] || {};
   const currentTrackingType = activeStyle.trackingType || "Size";
   const parentName =
@@ -627,11 +698,12 @@ const OrderStyleItems = ({
     (sum, r) => sum + (Number(r.orderQty) || 0),
     0,
   );
-
+  let filteredSizeList =
+    currentTrackingType === "None" ? noneSizeList : sizeDataList;
   return (
     <Modal
       isOpen={isOpen}
-      onClose={handleDone}
+      onClose={handleClose}
       widthClass="w-[1300px] max-w-[95vw] h-[85vh]"
     >
       <div className="bg-slate-100 p-3 rounded-lg flex flex-col h-full">
@@ -757,7 +829,9 @@ const OrderStyleItems = ({
                             nextId={`trackingType-input-${idx}`}
                             onSelectAdvance={() => {
                               setTimeout(() => {
-                                const typeEl = document.getElementById(`trackingType-input-${idx}`);
+                                const typeEl = document.getElementById(
+                                  `trackingType-input-${idx}`,
+                                );
                                 if (typeEl) {
                                   typeEl.focus();
                                 }
@@ -767,14 +841,21 @@ const OrderStyleItems = ({
                             onChange={(val) => {
                               handleStyleFieldChange(idx, "styleId", val);
                               setTimeout(() => {
-                                const typeEl = document.getElementById(`trackingType-input-${idx}`);
+                                const typeEl = document.getElementById(
+                                  `trackingType-input-${idx}`,
+                                );
                                 if (typeEl) typeEl.focus();
                               }, 60);
                             }}
                             onKeyDown={(e) => {
-                              if ((e.key === "Enter" || e.key === "Tab") && row.styleId) {
+                              if (
+                                (e.key === "Enter" || e.key === "Tab") &&
+                                row.styleId
+                              ) {
                                 e.preventDefault();
-                                const typeEl = document.getElementById(`trackingType-input-${idx}`);
+                                const typeEl = document.getElementById(
+                                  `trackingType-input-${idx}`,
+                                );
                                 if (typeEl) typeEl.focus();
                               }
                             }}
@@ -810,7 +891,9 @@ const OrderStyleItems = ({
                                 e.target.value,
                               );
                               setTimeout(() => {
-                                const qtyInput = document.getElementById(`style-orderQty-${idx}`);
+                                const qtyInput = document.getElementById(
+                                  `style-orderQty-${idx}`,
+                                );
                                 if (qtyInput) {
                                   qtyInput.focus();
                                   qtyInput.select?.();
@@ -993,7 +1076,9 @@ const OrderStyleItems = ({
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" || e.key === "Tab") {
                                   e.preventDefault();
-                                  const next = document.getElementById(`barcodeTo-${idx}`);
+                                  const next = document.getElementById(
+                                    `barcodeTo-${idx}`,
+                                  );
                                   if (next) {
                                     next.focus();
                                     next.select?.();
@@ -1019,7 +1104,9 @@ const OrderStyleItems = ({
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" || e.key === "Tab") {
                                   e.preventDefault();
-                                  const next = document.getElementById(`barcodeQty-${idx}`);
+                                  const next = document.getElementById(
+                                    `barcodeQty-${idx}`,
+                                  );
                                   if (next) {
                                     next.focus();
                                     next.select?.();
@@ -1049,13 +1136,16 @@ const OrderStyleItems = ({
                                 )
                               }
                               onKeyDown={(e) => {
-                                const breakupLength = activeStyle.sizeBreakup?.length || 0;
+                                const breakupLength =
+                                  activeStyle.sizeBreakup?.length || 0;
                                 if (e.key === "Enter" && !readOnly) {
                                   e.preventDefault();
                                   if (idx === breakupLength - 1) {
                                     addModalRow();
                                   } else {
-                                    const next = document.getElementById(`barcodeFrom-${idx + 1}`);
+                                    const next = document.getElementById(
+                                      `barcodeFrom-${idx + 1}`,
+                                    );
                                     if (next) {
                                       next.focus();
                                       next.select?.();
@@ -1064,14 +1154,18 @@ const OrderStyleItems = ({
                                 } else if (e.key === "Tab" && !e.shiftKey) {
                                   if (idx < breakupLength - 1) {
                                     e.preventDefault();
-                                    const next = document.getElementById(`barcodeFrom-${idx + 1}`);
+                                    const next = document.getElementById(
+                                      `barcodeFrom-${idx + 1}`,
+                                    );
                                     if (next) {
                                       next.focus();
                                       next.select?.();
                                     }
                                   } else {
                                     e.preventDefault();
-                                    const desc = document.getElementById("style-description-input");
+                                    const desc = document.getElementById(
+                                      "style-description-input",
+                                    );
                                     if (desc) desc.focus();
                                   }
                                 }
@@ -1096,7 +1190,7 @@ const OrderStyleItems = ({
                           S.No
                         </th>
                         <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
-                          Size
+                          {currentTrackingType === "None" ? " " : "Size"}
                         </th>
                         <th className="sticky top-0 z-20 bg-gray-100 w-24 px-1 py-1.5 text-center font-bold border-t border-b border-slate-200">
                           Qty
@@ -1154,9 +1248,9 @@ const OrderStyleItems = ({
                                   }, 50);
                                 }}
                                 disabled={isRowDisabled}
-                                options={(sizeList?.data || [])
-                                  .filter((item) => (id ? true : item.active))
-                                  .map((item) => ({
+                                options={(filteredSizeList || [])
+                                  ?.filter((item) => (id ? true : item.active))
+                                  ?.map((item) => ({
                                     label: item.name,
                                     value: item.id,
                                   }))}
@@ -1327,7 +1421,9 @@ const OrderStyleItems = ({
                               onChange={(val) => {
                                 handleSizeBreakupChange(idx, "sizeId", val);
                                 setTimeout(() => {
-                                  const fromInput = document.getElementById(`sizeBarcodeFrom-${idx}`);
+                                  const fromInput = document.getElementById(
+                                    `sizeBarcodeFrom-${idx}`,
+                                  );
                                   if (fromInput) {
                                     fromInput.focus();
                                     fromInput.select?.();
@@ -1346,9 +1442,15 @@ const OrderStyleItems = ({
                               onKeyDown={(event) => {
                                 if (event.key === "Delete") {
                                   handleSizeBreakupChange(idx, "sizeId", "");
-                                } else if ((event.key === "Enter" || event.key === "Tab") && item.sizeId) {
+                                } else if (
+                                  (event.key === "Enter" ||
+                                    event.key === "Tab") &&
+                                  item.sizeId
+                                ) {
                                   event.preventDefault();
-                                  const fromInput = document.getElementById(`sizeBarcodeFrom-${idx}`);
+                                  const fromInput = document.getElementById(
+                                    `sizeBarcodeFrom-${idx}`,
+                                  );
                                   if (fromInput) {
                                     fromInput.focus();
                                     fromInput.select?.();
@@ -1379,7 +1481,9 @@ const OrderStyleItems = ({
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" || e.key === "Tab") {
                                   e.preventDefault();
-                                  const toInput = document.getElementById(`sizeBarcodeTo-${idx}`);
+                                  const toInput = document.getElementById(
+                                    `sizeBarcodeTo-${idx}`,
+                                  );
                                   if (toInput) {
                                     toInput.focus();
                                     toInput.select?.();
@@ -1406,7 +1510,9 @@ const OrderStyleItems = ({
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" || e.key === "Tab") {
                                   e.preventDefault();
-                                  const qtyInput = document.getElementById(`sizeBarcodeQty-${idx}`);
+                                  const qtyInput = document.getElementById(
+                                    `sizeBarcodeQty-${idx}`,
+                                  );
                                   if (qtyInput) {
                                     qtyInput.focus();
                                     qtyInput.select?.();
@@ -1437,13 +1543,16 @@ const OrderStyleItems = ({
                                 )
                               }
                               onKeyDown={(e) => {
-                                const breakupLength = activeStyle.sizeBreakup?.length || 0;
+                                const breakupLength =
+                                  activeStyle.sizeBreakup?.length || 0;
                                 if (e.key === "Enter" && !readOnly) {
                                   e.preventDefault();
                                   if (idx === breakupLength - 1) {
                                     addModalRow();
                                   } else {
-                                    const next = document.getElementById(`sizeBarcodeId-input-${idx + 1}`);
+                                    const next = document.getElementById(
+                                      `sizeBarcodeId-input-${idx + 1}`,
+                                    );
                                     if (next) {
                                       next.focus();
                                     }
@@ -1451,13 +1560,17 @@ const OrderStyleItems = ({
                                 } else if (e.key === "Tab" && !e.shiftKey) {
                                   if (idx < breakupLength - 1) {
                                     e.preventDefault();
-                                    const next = document.getElementById(`sizeBarcodeId-input-${idx + 1}`);
+                                    const next = document.getElementById(
+                                      `sizeBarcodeId-input-${idx + 1}`,
+                                    );
                                     if (next) {
                                       next.focus();
                                     }
                                   } else {
                                     e.preventDefault();
-                                    const desc = document.getElementById("style-description-input");
+                                    const desc = document.getElementById(
+                                      "style-description-input",
+                                    );
                                     if (desc) desc.focus();
                                   }
                                 }
