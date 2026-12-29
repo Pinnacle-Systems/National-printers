@@ -12,6 +12,7 @@ async function get(req) {
       _count: {
         select: {
           styleItems: true,
+          enquiryItems: true,
         },
       },
     },
@@ -21,18 +22,24 @@ async function get(req) {
     data: data.map((item) => {
       return {
         ...item,
-        childRecord: item._count.styleItems,
+        childRecord: item._count.styleItems + item._count.enquiryItems,
       };
     }),
   };
 }
 
 async function getOne(id) {
-  const childRecord = await prisma.styleItem.count({
+  const childRecordStyleItem = await prisma.styleItem.count({
     where: {
       itemGroupId: parseInt(id),
     },
   });
+  const childRecordEnquiry = await prisma.enquiryItems.count({
+    where: {
+      itemGroupId: parseInt(id),
+    },
+  });
+  const childRecord = childRecordStyleItem + childRecordEnquiry;
   const data = await prisma.itemGroup.findUnique({
     where: {
       id: parseInt(id),
@@ -61,6 +68,7 @@ async function getSearch(req) {
       _count: {
         select: {
           styleItems: true,
+          enquiryItems: true,
         },
       },
     },
@@ -70,7 +78,7 @@ async function getSearch(req) {
     data: data.map((item) => {
       return {
         ...item,
-        childRecord: item._count.styleItems,
+        childRecord: item._count.styleItems + item._count.enquiryItems,
       };
     }),
   };

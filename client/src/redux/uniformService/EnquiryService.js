@@ -1,0 +1,85 @@
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { ENQUIRY_API } from "../../Api";
+
+const BASE_URL = process.env.REACT_APP_SERVER_URL;
+
+const EnquiryApi = createApi({
+  reducerPath: "enquiry",
+  baseQuery: fetchBaseQuery({
+    baseUrl: BASE_URL,
+  }),
+  tagTypes: ["enquiry"],
+  endpoints: (builder) => ({
+    getEnquiry: builder.query({
+      query: ({ params, searchParams }) => {
+        if (searchParams) {
+          return {
+            url: ENQUIRY_API + "/search/" + searchParams,
+            method: "GET",
+            headers: {
+              "Content-type": "application/json; charset=UTF-8",
+            },
+            params,
+          };
+        }
+        return {
+          url: ENQUIRY_API,
+          method: "GET",
+          headers: {
+            "Content-type": "application/json; charset=UTF-8",
+          },
+          params,
+        };
+      },
+      providesTags: ["enquiry"],
+    }),
+    getEnquiryById: builder.query({
+      query: (id) => {
+        return {
+          url: `${ENQUIRY_API}/${id}`,
+          method: "GET",
+          headers: {
+            "Content-type": "application/json; charset=UTF-8",
+          },
+        };
+      },
+      providesTags: ["enquiry"],
+    }),
+    addEnquiry: builder.mutation({
+      query: (payload) => ({
+        url: ENQUIRY_API,
+        method: "POST",
+        body: payload,
+      }),
+      invalidatesTags: ["enquiry"],
+    }),
+    updateEnquiry: builder.mutation({
+      query: ({ id, body }) => {
+        return {
+          url: `${ENQUIRY_API}/${id}`,
+          method: "PUT",
+          body,
+        };
+      },
+      invalidatesTags: ["enquiry"],
+    }),
+    deleteEnquiry: builder.mutation({
+      query: (id) => ({
+        url: `${ENQUIRY_API}/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["enquiry"],
+    }),
+  }),
+});
+
+export const {
+  useGetEnquiryQuery,
+  useGetEnquiryByIdQuery,
+  useLazyGetEnquiryByIdQuery,
+  useAddEnquiryMutation,
+  useUpdateEnquiryMutation,
+  useDeleteEnquiryMutation,
+} = EnquiryApi;
+
+export default EnquiryApi;

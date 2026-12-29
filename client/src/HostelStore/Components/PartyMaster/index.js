@@ -933,7 +933,7 @@ export default function Form({
                           type="checkbox"
                           checked={isCustomer}
                           onChange={(e) => setIsCustomer(e.target.checked)}
-                          disabled={readOnly}
+                          disabled={readOnly || childRecord.current > 0}
                         />
                         <label className="block text-xs font-bold text-gray-600">
                           Customer
@@ -945,7 +945,7 @@ export default function Form({
                           type="checkbox"
                           checked={isSupplier}
                           onChange={(e) => setIsSupplier(e.target.checked)}
-                          disabled={readOnly}
+                          disabled={readOnly || childRecord.current > 0}
                         />
                         <label className="block text-xs font-bold text-gray-600">
                           Supplier
@@ -962,7 +962,7 @@ export default function Form({
                             }
                             setIsBranch(e.target.checked);
                           }}
-                          disabled={readOnly}
+                          disabled={readOnly || childRecord.current > 0}
                         />
                         <label className="block text-xs font-bold text-gray-600">
                           Is Branch
@@ -1026,7 +1026,13 @@ export default function Form({
                     {!isBranch && (
                       <div className="col-span-2">
                         <TextInputNew1
-                          name={"name"}
+                          name={
+                            isCustomer && isSupplier
+                              ? "Customer / Supplier Name"
+                              : isSupplier
+                                ? "Supplier Name"
+                                : "Customer Name"
+                          }
                           type="text"
                           value={name}
                           inputClass="h-8"
@@ -1112,8 +1118,7 @@ export default function Form({
                           setValue={setAddress}
                           required={true}
                           readOnly={readOnly}
-                          d
-                          isabled={childRecord.current > 0}
+                          disabled={childRecord.current > 0}
                         />
                       </div>
                       <div className="col-span-2">
@@ -1164,7 +1169,7 @@ export default function Form({
                           value={contactPersonName}
                           setValue={setContactPersonName}
                           readOnly={readOnly}
-                          // disabled={childRecord.current > 0}
+                          disabled={childRecord.current > 0}
                           className="focus:ring-2 focus:ring-blue-100 w-10"
                         />
                       </div>
@@ -1175,7 +1180,7 @@ export default function Form({
                         value={designation}
                         setValue={setDesignation}
                         readOnly={readOnly}
-                        // disabled={childRecord.current > 0}
+                        disabled={childRecord.current > 0}
                         className="focus:ring-2 focus:ring-blue-100 w-10"
                       />
                       <TextInputNew1
@@ -1184,7 +1189,7 @@ export default function Form({
                         value={department}
                         setValue={setDepartment}
                         readOnly={readOnly}
-                        // disabled={childRecord.current > 0}
+                        disabled={childRecord.current > 0}
                         className="focus:ring-2 focus:ring-blue-100 w-10"
                       />
                       <div className="col-span-1">
@@ -1194,7 +1199,7 @@ export default function Form({
                           value={contactPersonEmail}
                           setValue={setContactPersonEmail}
                           readOnly={readOnly}
-                          // disabled={childRecord.current > 0}
+                          disabled={childRecord.current > 0}
                           className="focus:ring-2 focus:ring-blue-100 w-10"
                         />
                       </div>
@@ -1236,7 +1241,7 @@ export default function Form({
                         setValue={setGstNo}
                         readOnly={readOnly}
                         required={true}
-                        disabled={parentId || isBranch}
+                        disabled={childRecord.current > 0 || parentId || isBranch}
                         className="focus:ring-2 focus:ring-blue-100"
                       />
                       <TextInputNew
@@ -1357,6 +1362,7 @@ export default function Form({
                                   type="text"
                                   className="text-left rounded py-1 px-2 w-full  focus:outline-none focus:ring focus:border-blue-300"
                                   value={item?.name}
+                                  disabled={readOnly || childRecord.current > 0}
                                   onChange={(e) =>
                                     handleInputChange(
                                       e.target.value,
@@ -1369,7 +1375,7 @@ export default function Form({
                               <td className="border-r border-white/50 h-8">
                                 <div className="flex items-center gap-2">
                                   {/* Hidden File Input */}
-                                  {!readOnly && !item.filePath && (
+                                  {!readOnly && !(childRecord.current > 0) && !item.filePath && (
                                     <>
                                       <input
                                         type="file"
@@ -1413,7 +1419,7 @@ export default function Form({
                                         View
                                       </button>
 
-                                      {!readOnly && (
+                                      {!readOnly && !(childRecord.current > 0) && (
                                         <button
                                           onClick={() =>
                                             handleInputChange(
@@ -1524,7 +1530,7 @@ export default function Form({
                     type="checkbox"
                     checked={isCustomer}
                     onChange={(e) => setIsCustomer(e.target.checked)}
-                    disabled={readOnly}
+                    disabled={readOnly || childRecord.current > 0}
                   />
                   <label className="block text-xs font-bold text-gray-600">
                     Customer
@@ -1536,7 +1542,7 @@ export default function Form({
                     type="checkbox"
                     checked={isSupplier}
                     onChange={(e) => setIsSupplier(e.target.checked)}
-                    disabled={readOnly}
+                    disabled={readOnly || childRecord.current > 0}
                   />
                   <label className="block text-xs font-bold text-gray-600">
                     Supplier
@@ -1560,7 +1566,7 @@ export default function Form({
                       }
                       setIsBranch(e.target.checked);
                     }}
-                    disabled={readOnly}
+                    disabled={readOnly || childRecord.current > 0}
                   />
                   <label className="block text-xs font-bold text-gray-600">
                     Add Branch
@@ -1644,7 +1650,13 @@ export default function Form({
               {!isBranch && (
                 <div className="col-span-2">
                   <TextInputNew1
-                    name={`${isSupplier ? "Supplier Name" : "Customer Name"}`}
+                    name={
+                      isCustomer && isSupplier
+                        ? "Customer / Supplier Name"
+                        : isSupplier
+                          ? "Supplier Name"
+                          : "Customer Name"
+                    }
                     type="text"
                     value={name}
                     inputClass="h-8"
@@ -1750,8 +1762,7 @@ export default function Form({
                     }}
                     required={true}
                     readOnly={readOnly}
-                    d
-                    isabled={childRecord.current > 0}
+                    disabled={childRecord.current > 0}
                     errorClass={errorClass("address")}
                   />
                   {errors.address && (
@@ -1769,7 +1780,7 @@ export default function Form({
                         value={landMark}
                         setValue={setlandMark}
                         readOnly={readOnly}
-                        // disabled={childRecord.current > 0}
+                        disabled={childRecord.current > 0}
                         className="focus:ring-2 focus:ring-blue-100 w-10"
                       />
                     </div>
@@ -1797,6 +1808,7 @@ export default function Form({
                           clearError("city");
                         }}
                         readOnly={readOnly}
+                        disabled={childRecord.current > 0}
                         className={`focus:ring-2 focus:ring-blue-100 ${errorClass("city")}`}
                         addNewLabel="+ Add New City"
                         childComponent={CityMaster}
@@ -1820,7 +1832,7 @@ export default function Form({
                           clearError("pincode");
                         }}
                         readOnly={readOnly}
-                        // disabled={childRecord.current > 0}
+                        disabled={childRecord.current > 0}
                         className={`focus:ring-2 focus:ring-blue-100 w-10 ${errorClass("pincode")}`}
                       />
                     </div>
@@ -1874,7 +1886,7 @@ export default function Form({
                     value={contactPersonName}
                     setValue={setContactPersonName}
                     readOnly={readOnly}
-                    // disabled={childRecord.current > 0}
+                    disabled={childRecord.current > 0}
                     className="focus:ring-2 focus:ring-blue-100 w-10"
                   />
                 </div>
@@ -1885,7 +1897,7 @@ export default function Form({
                   value={designation}
                   setValue={setDesignation}
                   readOnly={readOnly}
-                  // disabled={childRecord.current > 0}
+                  disabled={childRecord.current > 0}
                   className="focus:ring-2 focus:ring-blue-100 w-10"
                 />
                 <TextInputNew1
@@ -1894,7 +1906,7 @@ export default function Form({
                   value={department}
                   setValue={setDepartment}
                   readOnly={readOnly}
-                  // disabled={childRecord.current > 0}
+                  disabled={childRecord.current > 0}
                   className="focus:ring-2 focus:ring-blue-100 w-10"
                 />
                 <div className="col-span-2">
@@ -1904,7 +1916,7 @@ export default function Form({
                     value={contactPersonEmail}
                     setValue={setContactPersonEmail}
                     readOnly={readOnly}
-                    // disabled={childRecord.current > 0}
+                    disabled={childRecord.current > 0}
                     className="focus:ring-2 focus:ring-blue-100 w-10"
                   />
                 </div>
@@ -1914,7 +1926,7 @@ export default function Form({
                     value={contactNumber}
                     setValue={setContactNumber}
                     readOnly={readOnly}
-                    // disabled={childRecord.current > 0}
+                    disabled={childRecord.current > 0}
                     className="focus:ring-2 focus:ring-blue-100 w-10"
                   />
                 </div>
@@ -1984,7 +1996,7 @@ export default function Form({
                   value={panNo}
                   setValue={setPanNo}
                   readOnly={readOnly}
-                  // disabled={childRecord.current > 0}
+                  disabled={childRecord.current > 0}
                   className="focus:ring-2 focus:ring-blue-100"
                 />
                 <TextInputNew
@@ -1993,7 +2005,7 @@ export default function Form({
                   value={aadharNo}
                   setValue={setAadharNo}
                   readOnly={readOnly || parentId || isBranch}
-                  disabled={parentId || isBranch}
+                  disabled={childRecord.current > 0 || parentId || isBranch}
                   className="focus:ring-2 focus:ring-blue-100"
                 />
                 <TextInputNew
@@ -2003,7 +2015,7 @@ export default function Form({
                   setValue={setGstNo}
                   readOnly={readOnly || parentId || isBranch}
                   // required={true}
-                  disabled={parentId || isBranch}
+                  disabled={childRecord.current > 0 || parentId || isBranch}
                   className="focus:ring-2 focus:ring-blue-100"
                 />
                 <TextInputNew
@@ -2012,7 +2024,7 @@ export default function Form({
                   value={msmeNo}
                   setValue={setMsmeNo}
                   readOnly={readOnly}
-                  // disabled={childRecord.current > 0}
+                  disabled={childRecord.current > 0}
                   className="focus:ring-2 focus:ring-blue-100"
                 />
                 <TextInputNew
@@ -2021,6 +2033,7 @@ export default function Form({
                   value={cinNo}
                   setValue={setCinNo}
                   readOnly={readOnly}
+                  disabled={childRecord.current > 0}
                   className="focus:ring-2 focus:ring-blue-100"
                 />
               </div>
@@ -2039,7 +2052,7 @@ export default function Form({
                 value={bankname}
                 setValue={setBankName}
                 readOnly={readOnly}
-                // disabled={childRecord.current > 0}
+                disabled={childRecord.current > 0}
                 className="focus:ring-2 focus:ring-blue-100 w-10"
               />
               <div className="grid grid-cols-2 gap-2">
@@ -2050,7 +2063,7 @@ export default function Form({
                     value={bankBranchName}
                     setValue={setBankBranchName}
                     readOnly={readOnly}
-                    // disabled={childRecord.current > 0}
+                    disabled={childRecord.current > 0}
                     className="focus:ring-2 focus:ring-blue-100 w-10"
                   />
                 </div>
@@ -2061,7 +2074,7 @@ export default function Form({
                   value={accountNumber}
                   setValue={setAccountNumber}
                   readOnly={readOnly}
-                  // disabled={childRecord.current > 0}
+                  disabled={childRecord.current > 0}
                   className="focus:ring-2 focus:ring-blue-100 w-10"
                 />
                 <TextInputNew
@@ -2070,7 +2083,7 @@ export default function Form({
                   value={ifscCode}
                   setValue={setIfscCode}
                   readOnly={readOnly}
-                  // disabled={childRecord.current > 0}
+                  disabled={childRecord.current > 0}
                   className="focus:ring-2 focus:ring-blue-100 w-10"
                 />
               </div>
@@ -2123,6 +2136,7 @@ export default function Form({
                             type="text"
                             className="text-left rounded py-1 px-2 w-full  focus:outline-none focus:ring focus:border-blue-300"
                             value={item?.name}
+                            disabled={readOnly || childRecord.current > 0}
                             onChange={(e) =>
                               handleInputChange(e.target.value, index, "name")
                             }
@@ -2131,7 +2145,7 @@ export default function Form({
                         <td className="border-r border-white/50 h-8">
                           <div className="flex items-center gap-2">
                             {/* Hidden File Input */}
-                            {!readOnly && !item.filePath && (
+                            {!readOnly && !(childRecord.current > 0) && !item.filePath && (
                               <>
                                 <input
                                   type="file"
@@ -2183,7 +2197,7 @@ export default function Form({
                                   View
                                 </button>
 
-                                {!readOnly && (
+                                {!readOnly && !(childRecord.current > 0) && (
                                   <button
                                     onClick={() =>
                                       handleInputChange("", index, "filePath")

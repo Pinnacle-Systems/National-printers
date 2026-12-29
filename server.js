@@ -59,6 +59,7 @@ import {
   approvalConfig,
   approvalMasterData,
   orderEntry,
+  enquiry,
   processMaster,
   processGroup,
   plateMaster,
@@ -175,6 +176,7 @@ app.use("/purchaseReport", purchaseReport);
 app.use("/approval", approvalConfig);
 app.use("/approvalMasterData", approvalMasterData);
 app.use("/orderEntry", orderEntry);
+app.use("/enquiry", enquiry);
 app.use("/process", processMaster);
 app.use("/processGroup", processGroup);
 app.use("/plate", plateMaster);

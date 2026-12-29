@@ -90,6 +90,7 @@ async function get(req) {
         select: {
           PoSupplier: true,
           purchaseInwards: true,
+          enquiries: true,
         },
       },
       BranchType: true,
@@ -113,7 +114,10 @@ async function get(req) {
     statusCode: 0,
     data: (data = data?.map((party) => ({
       ...party,
-      childRecord: party?._count.PoSupplier + party?._count.purchaseInwards,
+      childRecord:
+        party?._count.PoSupplier +
+        party?._count.purchaseInwards +
+        party?._count.enquiries,
     }))),
   };
 }
@@ -216,6 +220,9 @@ async function getOne(id) {
   });
   const childRecordInward = await prisma.purchaseInward.count({
     where: { supplierId: parseInt(id) },
+  });
+  const childRecordEnquiry = await prisma.enquiry.count({
+    where: { customerId: parseInt(id) },
   });
 
   const data = await prisma.party.findUnique({
@@ -326,7 +333,7 @@ async function getOne(id) {
       totalDiscount,
       isCustomerExport,
 
-      childRecord: childRecordPo + childRecordInward,
+      childRecord: childRecordPo + childRecordInward + childRecordEnquiry,
       totaloutstanding,
       totalPaymentAgainstInvoice,
     },
