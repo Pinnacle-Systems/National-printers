@@ -45,6 +45,19 @@ const EnquiryApi = createApi({
       },
       providesTags: ["enquiry"],
     }),
+    getOrderEnquiryList: builder.query({
+      query: ({ params }) => {
+        return {
+          url: ENQUIRY_API + "/getOrderEnquiryList",
+          method: "GET",
+          headers: {
+            "Content-type": "application/json; charset=UTF-8",
+          },
+          params,
+        };
+      },
+      providesTags: ["enquiry"],
+    }),
     addEnquiry: builder.mutation({
       query: (payload) => ({
         url: ENQUIRY_API,
@@ -76,6 +89,7 @@ const EnquiryApi = createApi({
 export const {
   useGetEnquiryQuery,
   useGetEnquiryByIdQuery,
+  useGetOrderEnquiryListQuery,
   useLazyGetEnquiryByIdQuery,
   useAddEnquiryMutation,
   useUpdateEnquiryMutation,

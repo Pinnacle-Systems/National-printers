@@ -1914,23 +1914,25 @@ model Enquiry {
   remarks      String?
   attachments  attachments[]
   enquiryItems EnquiryItems[]
+  orderEntries OrderEntry[]
 }
 
 model EnquiryItems {
-  id          Int        @id @default(autoincrement())
-  Enquiry     Enquiry    @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  id          Int          @id @default(autoincrement())
+  Enquiry     Enquiry      @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
   enquiryId   Int
   styleItemId Int?
-  StyleItem   StyleItem? @relation(fields: [styleItemId], references: [id])
+  StyleItem   StyleItem?   @relation(fields: [styleItemId], references: [id])
   itemGroupId Int?
-  ItemGroup   ItemGroup? @relation(fields: [itemGroupId], references: [id])
+  ItemGroup   ItemGroup?   @relation(fields: [itemGroupId], references: [id])
   hsnId       Int?
-  Hsn         Hsn?       @relation(fields: [hsnId], references: [id])
+  Hsn         Hsn?         @relation(fields: [hsnId], references: [id])
   uomId       Int?
-  Uom         Uom?       @relation(fields: [uomId], references: [id])
+  Uom         Uom?         @relation(fields: [uomId], references: [id])
   styleImage  String?
-  itemOrder   Int        @default(0)
+  itemOrder   Int          @default(0)
   remarks     String?
+  orderItems  OrderItems[]
 }
 
 model OrderEntry {
@@ -1953,6 +1955,8 @@ model OrderEntry {
   orderType         String?
   orderBranch       Branch?             @relation("orderBranch", fields: [orderBranchId], references: [id])
   orderBranchId     Int?
+  Enquiry           Enquiry?            @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  enquiryId         Int?
   productionType    String?
   orderQty          Int?
   requirements      String?
@@ -1975,6 +1979,8 @@ model OrderItems {
   id              Int               @id @default(autoincrement())
   orderEntryId    Int?
   OrderEntry      OrderEntry?       @relation(fields: [orderEntryId], references: [id], onDelete: Cascade)
+  EnquiryItems    EnquiryItems?     @relation(fields: [enquiryItemsId], references: [id])
+  enquiryItemsId  Int?
   styleItemId     Int?
   StyleItem       StyleItem?        @relation(fields: [styleItemId], references: [id])
   itemGroupId     Int?

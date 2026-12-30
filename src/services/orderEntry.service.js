@@ -553,6 +553,12 @@ async function getOne(id) {
           branchName: true,
         },
       },
+      Enquiry: {
+        select: {
+          id: true,
+          docId: true,
+        },
+      },
       orderBranch: true,
       customer: {
         select: {
@@ -603,6 +609,7 @@ async function create(body) {
     termsId,
     orderItems,
     orderBranchId,
+    enquiryId,
   } = await body;
   let finYearDate = await getFinYearStartTimeEndTime(finYearId);
   const shortCode = finYearDate
@@ -633,6 +640,9 @@ async function create(body) {
       ? parsedOrderItems.map((item, index) => {
           const styleItemsList = item?.orderStyleItems || [];
           return {
+            EnquiryItems: item?.enquiryItemsId
+              ? { connect: { id: parseInt(item.enquiryItemsId) } }
+              : undefined,
             StyleItem: item?.styleItemId
               ? { connect: { id: parseInt(item.styleItemId) } }
               : undefined,
@@ -700,6 +710,12 @@ async function create(body) {
         customer: customerId
           ? { connect: { id: parseInt(customerId) } }
           : undefined,
+        FinYear: finYearId
+          ? { connect: { id: parseInt(finYearId) } }
+          : undefined,
+        Enquiry: enquiryId
+          ? { connect: { id: parseInt(enquiryId) } }
+          : undefined,
         orderType,
         productionType,
         deliveryDate: deliveryDate ? new Date(deliveryDate) : null,
@@ -761,7 +777,6 @@ async function update(id, body, files) {
   const {
     userId,
     branchId,
-    docDate,
     customerId,
     orderType,
     productionType,
@@ -774,6 +789,7 @@ async function update(id, body, files) {
     termsAndCondition,
     orderBranchId,
     orderItems,
+    enquiryId,
   } = await body;
 
   const safeorderQty =
@@ -846,12 +862,15 @@ async function update(id, body, files) {
         id: parseInt(id),
       },
       data: {
-        docDate: docDate ? new Date(docDate) : null,
         updatedBy: userId ? { connect: { id: parseInt(userId) } } : undefined,
         Branch: branchId ? { connect: { id: parseInt(branchId) } } : undefined,
         customer: customerId
           ? { connect: { id: parseInt(customerId) } }
           : undefined,
+
+        Enquiry: enquiryId
+          ? { connect: { id: parseInt(enquiryId) } }
+          : { disconnect: true },
         orderType,
         productionType,
         deliveryDate: deliveryDate ? new Date(deliveryDate) : null,
@@ -874,6 +893,9 @@ async function update(id, body, files) {
               return {
                 where: { id: parseInt(item.id) },
                 data: {
+                  EnquiryItems: item.enquiryItemsId
+                    ? { connect: { id: parseInt(item.enquiryItemsId) } }
+                    : undefined,
                   StyleItem: item.styleItemId
                     ? { connect: { id: parseInt(item.styleItemId) } }
                     : undefined,
@@ -932,6 +954,9 @@ async function update(id, body, files) {
             .map((item) => {
               const styleItemsList = item?.orderStyleItems || [];
               return {
+                EnquiryItems: item.enquiryItemsId
+                  ? { connect: { id: parseInt(item.enquiryItemsId) } }
+                  : undefined,
                 StyleItem: item.styleItemId
                   ? { connect: { id: parseInt(item.styleItemId) } }
                   : undefined,
@@ -1087,7 +1112,9 @@ async function getPIList(req) {
       ProformaInvoices: {
         none: {},
       },
-      orderType: "ORDER",
+      orderType: {
+        in: ["ORDER", "AGAINST ENQUIRY"],
+      },
     },
     select: {
       id: true,

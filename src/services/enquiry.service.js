@@ -166,6 +166,11 @@ async function get(req) {
           name: true,
         },
       },
+      _count: {
+        select: {
+          orderEntries: true,
+        },
+      },
     },
     orderBy: {
       id: "desc",
@@ -181,7 +186,7 @@ async function get(req) {
   const totalCount = data.length;
   let resolvedData = data.map((enquiry) => ({
     ...enquiry,
-    childRecord: 0,
+    childRecord: enquiry._count.orderEntries,
   }));
 
   if (pagination) {
@@ -227,6 +232,11 @@ async function getOne(id) {
           contactNumber: true,
         },
       },
+      _count: {
+        select: {
+          orderEntries: true,
+        },
+      },
     },
   });
   if (!data) return NoRecordFound("Enquiry");
@@ -234,7 +244,7 @@ async function getOne(id) {
     statusCode: 0,
     data: {
       ...data,
-      childRecord: 0,
+      childRecord: data._count.orderEntries,
     },
   };
 }
@@ -500,4 +510,46 @@ async function remove(id) {
   return { statusCode: 0, data };
 }
 
-export { get, getOne, create, update, remove };
+async function getOrderEnquiryList(req) {
+  const { branchId, customerId, finYearId } = req.query;
+
+  const parsedBranchId =
+    branchId && !isNaN(parseInt(branchId)) ? parseInt(branchId) : undefined;
+  const parsedCustomerId =
+    customerId && !isNaN(parseInt(customerId))
+      ? parseInt(customerId)
+      : undefined;
+  const parsedFinYearId =
+    finYearId && !isNaN(parseInt(finYearId)) ? parseInt(finYearId) : undefined;
+
+  const data = await prisma.enquiry.findMany({
+    where: {
+      branchId: parsedBranchId,
+      customerId: parsedCustomerId,
+      finYearId: parsedFinYearId,
+      orderEntries: {
+        none: {},
+      },
+    },
+    select: {
+      id: true,
+      customerId: true,
+      docId: true,
+      docDate: true,
+      customer: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
+    orderBy: { id: "desc" },
+  });
+
+  return {
+    statusCode: 0,
+    data,
+  };
+}
+
+export { get, getOne, create, update, remove, getOrderEnquiryList };
