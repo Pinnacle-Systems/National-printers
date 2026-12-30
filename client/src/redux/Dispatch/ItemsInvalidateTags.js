@@ -7,6 +7,7 @@ import partyMasterApi from "../services/PartyMasterService";
 import ItemGroupMasterApi from "../services/ItemGroupMasterService";
 import HsnMasterApi from "../services/HsnMasterServices";
 import UnitOfMeasurementMasterApi from "../uniformService/UnitOfMeasurementServices";
+import EnquiryApi from "../uniformService/EnquiryService";
 import store from "../store";
 
 export const invalidateItems = () => {
@@ -18,9 +19,8 @@ export const invalidateItems = () => {
   store.dispatch(partyMasterApi.util.invalidateTags(["Party"]));
   store.dispatch(ItemGroupMasterApi.util.invalidateTags(["ItemGroupMaster"]));
   store.dispatch(HsnMasterApi.util.invalidateTags(["HsnMaster"]));
+  store.dispatch(EnquiryApi.util.invalidateTags(["enquiry"]));
   store.dispatch(
-    UnitOfMeasurementMasterApi.util.invalidateTags([
-      "UnitOfMeasurementMaster",
-    ]),
+    UnitOfMeasurementMasterApi.util.invalidateTags(["UnitOfMeasurementMaster"]),
   );
 };

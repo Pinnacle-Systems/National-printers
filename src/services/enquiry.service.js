@@ -120,6 +120,8 @@ async function get(req) {
     searchDocDate,
     finYearId,
     searchCustomer,
+    searchOrderNo,
+    searchOrderDate,
   } = req.query;
 
   let finYearDate = await getFinYearStartTimeEndTime(finYearId);
@@ -158,6 +160,15 @@ async function get(req) {
       customer: {
         name: searchCustomer ? { contains: searchCustomer } : undefined,
       },
+      ...(searchOrderNo
+        ? {
+            orderEntries: {
+              some: {
+                docId: { contains: searchOrderNo },
+              },
+            },
+          }
+        : {}),
     },
     include: {
       customer: {
@@ -165,6 +176,17 @@ async function get(req) {
           id: true,
           name: true,
         },
+      },
+      orderEntries: {
+        select: {
+          id: true,
+          docId: true,
+          docDate: true,
+        },
+        orderBy: {
+          id: "desc",
+        },
+        take: 1,
       },
       _count: {
         select: {
@@ -182,10 +204,21 @@ async function get(req) {
       String(getDateFromDateTime(item.createdAt)).includes(searchDocDate),
     );
   }
+  if (searchOrderDate) {
+    data = data?.filter((item) =>
+      item.orderEntries?.[0]?.docDate
+        ? String(getDateFromDateTime(item.orderEntries[0].docDate)).includes(
+            searchOrderDate,
+          )
+        : false,
+    );
+  }
 
   const totalCount = data.length;
   let resolvedData = data.map((enquiry) => ({
     ...enquiry,
+    orderDocId: enquiry.orderEntries?.[0]?.docId || null,
+    orderDocDate: enquiry.orderEntries?.[0]?.docDate || null,
     childRecord: enquiry._count.orderEntries,
   }));
 

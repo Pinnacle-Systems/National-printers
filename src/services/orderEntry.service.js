@@ -133,6 +133,8 @@ async function get(req) {
     finYearId,
     searchCustomer,
     searchBranch,
+    searchProformaNo,
+    searchProformaDate,
     isTakeOnlyFinshedJobCards,
     isProforma,
   } = req.query;
@@ -158,7 +160,11 @@ async function get(req) {
     where: {
       branchId: branchId ? parseInt(branchId) : undefined,
       JobCard: isTakeOnlyFinished ? { some: {} } : undefined,
-      ProformaInvoices: isProformaInvoice ? { some: {} } : undefined,
+      ProformaInvoices: searchProformaNo
+        ? { some: { docId: { contains: searchProformaNo } } }
+        : isProformaInvoice
+          ? { some: {} }
+          : undefined,
       AND: finYearDate
         ? [
             {
@@ -198,7 +204,11 @@ async function get(req) {
       orderBranch: {
         select: { id: true, branchName: true },
       },
-      ProformaInvoices: { select: { id: true, docId: true } },
+      ProformaInvoices: {
+        select: { id: true, docId: true, docDate: true },
+        orderBy: { id: "desc" },
+        take: 1,
+      },
       _count: {
         select: {
           JobCard: true,
@@ -213,6 +223,15 @@ async function get(req) {
   if (searchDocDate) {
     data = data?.filter((item) =>
       String(getDateFromDateTime(item.createdAt)).includes(searchDocDate),
+    );
+  }
+  if (searchProformaDate) {
+    data = data?.filter((item) =>
+      item.ProformaInvoices?.[0]?.docDate
+        ? String(
+            getDateFromDateTime(item.ProformaInvoices[0].docDate),
+          ).includes(searchProformaDate)
+        : false,
     );
   }
   totalCount = data.length;
@@ -284,6 +303,8 @@ async function get(req) {
 
     return {
       ...order,
+      proformaDocId: order.ProformaInvoices?.[0]?.docId || null,
+      proformaDocDate: order.ProformaInvoices?.[0]?.docDate || null,
       childRecord: order._count.JobCard + order._count.ProformaInvoices,
       approvalStatus: getApprovalStatus(log, !!log || shouldTrigger),
     };

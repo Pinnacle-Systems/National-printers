@@ -22,6 +22,8 @@ const EnquiryReport = ({
   const [serachDocNo, setSerachDocNo] = useState("");
   const [searchDocDate, setSearchDocDate] = useState("");
   const [searchCustomer, setSearchCustomer] = useState("");
+  const [searchOrderNo, setSearchOrderNo] = useState("");
+  const [searchOrderDate, setSearchOrderDate] = useState("");
 
   const [totalCount, setTotalCount] = useState(0);
   const [currentPageNumber, setCurrentPageNumber] = useState(1);
@@ -30,11 +32,19 @@ const EnquiryReport = ({
     serachDocNo,
     searchDocDate,
     searchCustomer,
+    searchOrderNo,
+    searchOrderDate,
   };
 
   useEffect(() => {
     setCurrentPageNumber(1);
-  }, [serachDocNo, searchDocDate, searchCustomer]);
+  }, [
+    serachDocNo,
+    searchDocDate,
+    searchCustomer,
+    searchOrderNo,
+    searchOrderDate,
+  ]);
 
   const {
     data: allData,
@@ -169,6 +179,12 @@ const EnquiryReport = ({
                 <th className="w-80 px-3 font-medium text-[13px] text-gray-900 text-center ">
                   <div>Customer Name</div>
                 </th>
+                <th className=" px-3 font-medium text-[13px] text-gray-900 text-center w-36">
+                  <div>Order No</div>
+                </th>
+                <th className=" px-3 font-medium text-[13px] text-gray-900 text-center w-32">
+                  <div>Order Date</div>
+                </th>
                 <th
                   className="w-14 px-3 font-medium text-[13px] text-gray-900 text-center "
                   rowSpan={2}
@@ -213,6 +229,28 @@ const EnquiryReport = ({
                     }}
                   />
                 </th>
+                <th className=" px-1 font-medium text-[13px] text-gray-900 text-center w-36">
+                  <input
+                    type="text"
+                    className="text-black h-5 w-full px-1 focus:outline-none border border-gray-400 rounded-md"
+                    placeholder="Search"
+                    value={searchOrderNo}
+                    onChange={(e) => {
+                      setSearchOrderNo(e.target.value);
+                    }}
+                  />
+                </th>
+                <th className=" px-1 font-medium text-[13px] text-gray-900 text-center w-32">
+                  <input
+                    type="text"
+                    className="text-black h-5 w-full px-1 focus:outline-none border border-gray-400 rounded-md"
+                    placeholder="Search"
+                    value={searchOrderDate}
+                    onChange={(e) => {
+                      setSearchOrderDate(e.target.value);
+                    }}
+                  />
+                </th>
               </tr>
             </thead>
             {isLoadingIndicator ? (
@@ -250,6 +288,14 @@ const EnquiryReport = ({
                       <td className="py-1.5 text-left">
                         {" "}
                         {dataObj?.customer?.name}
+                      </td>
+                      <td className="py-1.5 text-center">
+                        {dataObj.orderDocId || "-"}
+                      </td>
+                      <td className="py-1.5 text-left">
+                        {dataObj.orderDocDate
+                          ? getDateFromDateTimeToDisplay(dataObj.orderDocDate)
+                          : "-"}
                       </td>
                       {rowActions && (
                         <td className="px-2 py-1">

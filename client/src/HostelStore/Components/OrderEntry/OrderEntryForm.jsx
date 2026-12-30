@@ -133,6 +133,7 @@ const OrderEntryForm = ({
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [orderItems, setOrderItems] = useState(() => createEmptyOrderItems(8));
+  const [enquiryDocNo, setEnquiryDocNo] = useState("");
 
   const handleOrderTypeChange = (val) => {
     if (val != orderType) {
@@ -219,6 +220,7 @@ const OrderEntryForm = ({
           ? moment.utc(data.deliveryDate).format("YYYY-MM-DD")
           : "",
       );
+      setEnquiryDocNo(data?.Enquiry?.docId || "");
       setTermsId(data?.termsId || "");
       // ── Smart childRecord tracking (File 2) ─────────────────────────────
       childRecord.current = data?.childRecord ? data?.childRecord : 0;
@@ -1000,25 +1002,38 @@ const OrderEntryForm = ({
               setValue={handleOrderTypeChange}
               required={true}
               readOnly={isReadOnly}
-              disabled={childRecord.current > 0 || isReadOnly}
+              disabled={id}
               ref={customerRef}
             />
           </div>
           {orderType === "AGAINST ENQUIRY" && (
             <div className="w-36">
-              <DropdownInput
-                name="Enquiry No"
-                options={dropDownListObject(
-                  enquiryList?.data || [],
-                  "docId",
-                  "id",
-                )}
-                value={enquiryId}
-                setValue={setEnquiryId}
-                required={true}
-                readOnly={isReadOnly || !!id}
-                disabled={childRecord.current > 0 || isReadOnly || !!id}
-              />
+              {id ? (
+                <>
+                  <TextInput
+                    name="Enquiry No"
+                    value={enquiryDocNo}
+                    disabled={true}
+                  />
+                </>
+              ) : (
+                <>
+                  {" "}
+                  <DropdownInput
+                    name="Enquiry No"
+                    options={dropDownListObject(
+                      enquiryList?.data || [],
+                      "docId",
+                      "id",
+                    )}
+                    value={enquiryId}
+                    setValue={setEnquiryId}
+                    required={true}
+                    readOnly={isReadOnly || !!id}
+                    disabled={childRecord.current > 0 || isReadOnly || !!id}
+                  />
+                </>
+              )}
             </div>
           )}
           <div className="w-32">

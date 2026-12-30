@@ -241,6 +241,7 @@ const EnquiryForm = ({
 
   const validateRows = (items) => {
     const errors = [];
+    const seenItems = new Map();
 
     items.forEach((item, index) => {
       const rowIndex =
@@ -252,6 +253,18 @@ const EnquiryForm = ({
 
       if (!item.styleItemId) {
         errors.push(`Row ${rowIndex}: Item is required`);
+      } else {
+        const key = String(item.styleItemId);
+        if (seenItems.has(key)) {
+          const itemName =
+            findFromList(item.styleItemId, styleItemList?.data, "name") ||
+            `Item #${item.styleItemId}`;
+          errors.push(
+            `Row ${rowIndex}: Duplicate Item "${itemName}" (already selected in Row ${seenItems.get(key)})`,
+          );
+        } else {
+          seenItems.set(key, rowIndex);
+        }
       }
     });
 

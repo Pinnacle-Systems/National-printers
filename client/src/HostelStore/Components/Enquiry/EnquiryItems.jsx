@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { FxSelectWithAdd } from "../../../Inputs";
 import { useGetHsnMasterQuery } from "../../../redux/services/HsnMasterServices";
 import { findFromList, getCommonParams } from "../../../Utils/helper";
+import Swal from "sweetalert2";
 import { StyleItemMaster } from "..";
 import { FiEye, FiImage } from "react-icons/fi";
 import Modal from "../../../UiComponents/Modal";
@@ -75,6 +76,22 @@ const EnquiryItems = ({
     let updatedRow = { ...newRows[index], [field]: value };
 
     if (field === "styleItemId") {
+      if (value) {
+        const duplicateIndex = newRows.findIndex(
+          (row, i) => i !== index && String(row.styleItemId) === String(value),
+        );
+        if (duplicateIndex !== -1) {
+          const itemName =
+            findFromList(value, styleItemList?.data, "name") || "This item";
+          Swal.fire({
+            icon: "warning",
+            title: "Duplicate Item",
+            text: `'${itemName}' is already selected in Row ${duplicateIndex + 1}. Duplicate items are not allowed.`,
+            timer: 2500,
+          });
+          return;
+        }
+      }
       const selectedItem = styleItemList?.data?.find(
         (item) => item.id === value,
       );
