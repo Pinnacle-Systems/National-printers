@@ -6,6 +6,7 @@ import {
   update as _update,
   remove as _remove,
   getOrderEnquiryList as _getOrderEnquiryList,
+  importEnquiries as _importEnquiries,
 } from "../services/enquiry.service.js";
 
 async function get(req, res, next) {
@@ -98,4 +99,21 @@ async function getOrderEnquiryList(req, res, next) {
   }
 }
 
-export { get, getOne, create, update, remove, getOrderEnquiryList };
+async function importEnquiries(req, res) {
+  try {
+    res.json(await _importEnquiries(req.body));
+  } catch (error) {
+    console.error("Import Enquiries Error:", error.message);
+    res.status(500).json({ statusCode: 1, message: error.message });
+  }
+}
+
+export {
+  get,
+  getOne,
+  create,
+  update,
+  remove,
+  getOrderEnquiryList,
+  importEnquiries,
+};

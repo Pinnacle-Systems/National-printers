@@ -63,6 +63,7 @@ export default function Form({
   editId,
   deleteId,
   deleteLabel,
+  defaultName = "",
 } = {}) {
   const [form, setForm] = useState(false);
   const [aadharNo, setAadharNo] = useState("");
@@ -72,7 +73,7 @@ export default function Form({
 
   const [id, setId] = useState(editId || deleteId || "");
   const [panNo, setPanNo] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName || "");
   const [aliasName, setAliasName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [tinNo, setTinNo] = useState("");
@@ -168,7 +169,7 @@ export default function Form({
   const syncFormWithDb = useCallback(
     (data) => {
       setPanNo(data?.panNo ? data?.panNo : "");
-      setName(data?.name ? data?.name : "");
+      setName(data?.name || defaultName || "");
 
       setAliasName(data?.aliasName ? data?.aliasName : "");
 
@@ -228,7 +229,7 @@ export default function Form({
       setBranchTypeId(data?.branchTypeId ? data?.branchTypeId : "");
       setIsBranch(data?.isBranch ? data?.isBranch : "");
     },
-    [id],
+    [id, defaultName],
   );
 
   useEffect(() => {

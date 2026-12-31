@@ -3,16 +3,21 @@ import { getCommonParams } from "../../../Utils/helper";
 import { useGetUserByIdQuery } from "../../../redux/services/UsersMasterService";
 import { useDeleteEnquiryMutation } from "../../../redux/uniformService/EnquiryService";
 import { useGetPartyQuery } from "../../../redux/services/PartyMasterService.js";
+import { useGetStyleItemMasterQuery } from "../../../redux/services/StyleItemMasterService.js";
 import { useGetBranchByIdQuery } from "../../../redux/services/BranchMasterService.js";
 import { useEffect, useMemo, useState } from "react";
-import { FaPlus } from "react-icons/fa";
+import { FaDownload, FaFileExcel, FaPlus } from "react-icons/fa";
 import EnquiryReport from "./EnquiryReport.jsx";
 import EnquiryForm from "./EnquiryForm.jsx";
+import EnquiryImportModal, {
+  downloadEnquiryTemplate,
+} from "./EnquiryImportModal.jsx";
 import Swal from "sweetalert2";
 import { invalidateItems } from "../../../redux/Dispatch/ItemsInvalidateTags.js";
 
 const index = () => {
   const [showForm, setShowForm] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [id, setId] = useState("");
   const [readOnly, setReadOnly] = useState(false);
 
@@ -92,6 +97,9 @@ const index = () => {
   };
 
   const { data: customerList } = useGetPartyQuery({ params: { ...params } });
+  const { data: styleItemList } = useGetStyleItemMasterQuery({
+    params: { ...params },
+  });
   const { data: branchData } = useGetBranchByIdQuery(branchId, {
     skip: !branchId,
   });
@@ -108,6 +116,18 @@ const index = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              className="hover:bg-blue-700 bg-white border border-blue-700 hover:text-white text-blue-800 py-1 rounded-md flex items-center gap-1.5 text-xs px-2"
+              onClick={downloadEnquiryTemplate}
+            >
+              <FaDownload /> Download Template
+            </button>
+            <button
+              className="hover:bg-emerald-700 bg-white border border-emerald-700 hover:text-white text-emerald-800 py-1 rounded-md flex items-center gap-1.5 text-xs px-2"
+              onClick={() => setShowImportModal(true)}
+            >
+              <FaFileExcel /> Import Excel
+            </button>
             <button
               className="hover:bg-green-700 bg-white border border-green-700 hover:text-white text-green-800 py-1 rounded-md flex items-center gap-2 text-xs px-2"
               onClick={() => {
@@ -148,6 +168,14 @@ const index = () => {
             branchData={branchData}
           />
         </div>
+      )}
+      {showImportModal && (
+        <EnquiryImportModal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          customerList={customerList}
+          styleItemList={styleItemList}
+        />
       )}
     </>
   );

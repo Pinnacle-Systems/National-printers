@@ -126,7 +126,10 @@ async function get(req) {
 
   let finYearDate = await getFinYearStartTimeEndTime(finYearId);
   const shortCode = finYearDate
-    ? getYearShortCodeForFinYear(finYearDate?.startTime, finYearDate?.endTime)
+    ? getYearShortCodeForFinYear(
+        finYearDate?.startDateStartTime,
+        finYearDate?.endDateEndTime,
+      )
     : "";
   let newDocId = await getNextDocId(
     branchId,
@@ -142,12 +145,12 @@ async function get(req) {
         ? [
             {
               createdAt: {
-                gte: finYearDate.startTime,
+                gte: finYearDate.startDateStartTime,
               },
             },
             {
               createdAt: {
-                lte: finYearDate.endTime,
+                lte: finYearDate.endDateEndTime,
               },
             },
           ]
@@ -585,4 +588,145 @@ async function getOrderEnquiryList(req) {
   };
 }
 
-export { get, getOne, create, update, remove, getOrderEnquiryList };
+async function importEnquiries(body) {
+  const { branchId, finYearId, userId, enquiries = [] } = body || {};
+
+  if (!branchId || !Array.isArray(enquiries) || enquiries.length === 0) {
+    return {
+      statusCode: 1,
+      message: "branchId and at least one enquiry are required for import.",
+    };
+  }
+
+  const toId = (val) => (val ? parseInt(val) : null);
+  const finYearDate = await getFinYearStartTimeEndTime(finYearId);
+  const shortCode = finYearDate
+    ? getYearShortCodeForFinYear(
+        finYearDate?.startDateStartTime,
+        finYearDate?.endDateEndTime,
+      )
+    : "";
+
+  const results = [];
+  let successCount = 0;
+  let failedCount = 0;
+
+  for (let i = 0; i < enquiries.length; i++) {
+    const entry = enquiries[i];
+    const dummyEnquiryNo = entry?.dummyEnquiryNo || `Row-${i + 1}`;
+    try {
+      const customerId = toId(entry?.customerId);
+      if (!customerId) {
+        throw new Error("Customer is missing or not resolved.");
+      }
+
+      const rawItems = Array.isArray(entry?.items) ? entry.items : [];
+      const seenItemIds = new Set();
+      const uniqueItemIds = [];
+      for (const item of rawItems) {
+        const styleItemId = toId(item?.styleItemId);
+        if (styleItemId && !seenItemIds.has(styleItemId)) {
+          seenItemIds.add(styleItemId);
+          uniqueItemIds.push(styleItemId);
+        }
+      }
+
+      if (uniqueItemIds.length === 0) {
+        throw new Error("At least one valid item is required.");
+      }
+
+      const styleItemsFromDb = await prisma.styleItem.findMany({
+        where: { id: { in: uniqueItemIds } },
+        select: { id: true, itemGroupId: true, uomId: true, hsnId: true },
+      });
+      const styleItemMap = new Map(
+        styleItemsFromDb.map((item) => [item.id, item]),
+      );
+
+      const enquiryItemsData = uniqueItemIds.map((styleItemId, idx) => {
+        const dbItem = styleItemMap.get(styleItemId);
+        if (!dbItem) {
+          throw new Error(`Item ID ${styleItemId} not found in Item Master.`);
+        }
+        return {
+          styleItemId: dbItem.id,
+          itemGroupId: dbItem.itemGroupId || null,
+          uomId: dbItem.uomId || null,
+          hsnId: dbItem.hsnId || null,
+          itemOrder: idx,
+        };
+      });
+
+      const parsedDate = entry?.enquiryDate
+        ? new Date(entry.enquiryDate)
+        : new Date();
+      const safeDate = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+
+      let createdEnquiry;
+      await prisma.$transaction(async (tx) => {
+        const newDocId = await getNextDocId(
+          branchId,
+          shortCode,
+          finYearDate?.startDateStartTime,
+          finYearDate?.endDateEndTime,
+        );
+        createdEnquiry = await tx.enquiry.create({
+          data: {
+            docId: newDocId,
+            docDate: safeDate,
+            userDate: safeDate,
+            createdById: toId(userId),
+            branchId: toId(branchId),
+            customerId,
+            finYearId: toId(finYearId),
+            enquiryItems: {
+              create: enquiryItemsData,
+            },
+          },
+          select: { id: true, docId: true },
+        });
+      });
+
+      successCount += 1;
+      results.push({
+        dummyEnquiryNo,
+        status: "success",
+        enquiryId: createdEnquiry.id,
+        docId: createdEnquiry.docId,
+        enquiryDate: entry?.enquiryDate || "",
+        customerName: entry?.customerName || "",
+        itemCount: enquiryItemsData.length,
+      });
+    } catch (error) {
+      failedCount += 1;
+      results.push({
+        dummyEnquiryNo,
+        status: "failed",
+        enquiryDate: entry?.enquiryDate || "",
+        customerName: entry?.customerName || "",
+        itemCount: Array.isArray(entry?.items) ? entry.items.length : 0,
+        error: error.message,
+      });
+    }
+  }
+
+  return {
+    statusCode: 0,
+    data: {
+      totalEnquiries: enquiries.length,
+      successCount,
+      failedCount,
+      results,
+    },
+  };
+}
+
+export {
+  get,
+  getOne,
+  create,
+  update,
+  remove,
+  getOrderEnquiryList,
+  importEnquiries,
+};

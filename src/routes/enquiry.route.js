@@ -7,10 +7,12 @@ import {
   update,
   remove,
   getOrderEnquiryList,
+  importEnquiries,
 } from "../controllers/enquiry.controller.js";
 import { multerUploadForGrid } from "../utils/multerUpload.js";
 
 router.post("/", multerUploadForGrid.array("images"), create);
+router.post("/import", importEnquiries);
 
 router.get("/", get);
 router.get("/getOrderEnquiryList", getOrderEnquiryList);

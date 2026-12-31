@@ -437,7 +437,6 @@ async function create(body) {
       website,
       contactPersonName,
       gstNo,
-      currencyId: currencyId ? parseInt(currencyId) : undefined,
       costCode,
       createdById: userId ? parseInt(userId) : undefined,
       companyId: parseInt(companyId),
@@ -463,10 +462,10 @@ async function create(body) {
       parentId: parentId ? parentId : undefined,
       aadharNo,
       attachments:
-        JSON.parse(attachments)?.length > 0
+        JSON.parse(attachments || "[]")?.length > 0
           ? {
               createMany: {
-                data: JSON.parse(attachments).map((sub) => ({
+                data: JSON.parse(attachments || "[]").map((sub) => ({
                   date: sub?.date ? new Date(sub?.date) : undefined,
                   filePath: sub?.filePath ? sub?.filePath : undefined,
                   name: sub?.name ? sub?.name : undefined,

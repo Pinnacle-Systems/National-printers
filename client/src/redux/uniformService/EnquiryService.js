@@ -83,6 +83,14 @@ const EnquiryApi = createApi({
       }),
       invalidatesTags: ["enquiry"],
     }),
+    importEnquiries: builder.mutation({
+      query: (payload) => ({
+        url: `${ENQUIRY_API}/import`,
+        method: "POST",
+        body: payload,
+      }),
+      invalidatesTags: ["enquiry"],
+    }),
   }),
 });
 
@@ -94,6 +102,7 @@ export const {
   useAddEnquiryMutation,
   useUpdateEnquiryMutation,
   useDeleteEnquiryMutation,
+  useImportEnquiriesMutation,
 } = EnquiryApi;
 
 export default EnquiryApi;
