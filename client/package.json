@@ -36,7 +36,6 @@
     "qrcode.react": "^4.2.0",
     "react": "^18.2.0",
     "react-chartjs-2": "^5.3.1",
-    "react-data-to-export": "^1.0.0",
     "react-datepicker": "^7.3.0",
     "react-dom": "^18.2.0",
     "react-dropdown-select": "^4.11.2",
