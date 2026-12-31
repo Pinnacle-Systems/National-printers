@@ -308,6 +308,12 @@ const StyleMaster = ({
       //   cellClass: () => "font-medium  text-gray-900",
       className: "font-medium text-gray-900 text-left uppercase w-96",
     },
+    {
+      header: "Item Name",
+      accessor: (item) => item?.StyleItem?.name,
+      //   cellClass: () => "font-medium  text-gray-900",
+      className: "font-medium text-gray-900 text-left uppercase w-96",
+    },
 
     {
       header: "Status",

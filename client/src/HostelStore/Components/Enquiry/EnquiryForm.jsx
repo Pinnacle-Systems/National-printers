@@ -1,0 +1,788 @@
+import { IoArrowBackCircleSharp } from "react-icons/io5";
+import { ReusableInput, TextInput } from "../../../Inputs";
+import { FiEdit2 } from "react-icons/fi";
+import { useCallback, useEffect, useRef, useState } from "react";
+import moment from "moment";
+import {
+  findFromList,
+  getCommonParams,
+  ModeChip,
+  renameFile,
+} from "../../../Utils/helper";
+import { HiOutlineRefresh, HiX } from "react-icons/hi";
+import Swal from "sweetalert2";
+import { dropDownListObject } from "../../../Utils/contructObject";
+import useInvalidateTags from "../../../CustomHooks/useInvalidateTags.js";
+import { PartyMaster } from "../index.js";
+import { DropdownWithModal } from "../../../Inputs/Reuseable.js";
+import Modal from "../../../UiComponents/Modal/index.js";
+import { getImageUrlPath } from "../../../Constants/index.js";
+import { Plus } from "lucide-react";
+import {
+  useAddEnquiryMutation,
+  useGetEnquiryByIdQuery,
+  useUpdateEnquiryMutation,
+} from "../../../redux/uniformService/EnquiryService.js";
+import EnquiryItems from "./EnquiryItems.jsx";
+import { useGetStyleItemMasterQuery } from "../../../redux/services/StyleItemMasterService.js";
+import { useGetUnitOfMeasurementMasterQuery } from "../../../redux/uniformService/UnitOfMeasurementServices.js";
+import {
+  CommonFormFooter,
+  TransactionLayout,
+} from "../../../Basic/components/Reuseable/index.js";
+import { invalidateItems } from "../../../redux/Dispatch/ItemsInvalidateTags.js";
+
+const createEmptyEnquiryItems = (count = 8) =>
+  Array.from({ length: count }, () => ({
+    itemGroupId: "",
+    styleItemId: "",
+    uomId: "",
+    hsnId: "",
+    remarks: "",
+  }));
+
+const EnquiryForm = ({
+  onClose,
+  id,
+  setId,
+  readOnly: parentReadOnly,
+  setReadOnly,
+  customerList,
+}) => {
+  const today = new Date();
+
+  const [dispatchInvalidate] = useInvalidateTags();
+  const { userId, finYearId, branchId, companyId } = getCommonParams();
+  const params = {
+    branchId,
+    companyId,
+    finYearId,
+  };
+
+  const {
+    data: singleData,
+    isFetching: isSingleFetching,
+    isLoading: isSingleLoading,
+  } = useGetEnquiryByIdQuery(id, { skip: !id });
+
+  const childRecord = useRef(0);
+  const isReadOnly = parentReadOnly;
+
+  const [docDate, setDocDate] = useState(
+    moment.utc(today).format("YYYY-MM-DD"),
+  );
+  const [userDate, setUserDate] = useState(
+    moment.utc(today).format("YYYY-MM-DD"),
+  );
+  const [customerId, setCustomerId] = useState("");
+  const [remarks, setRemarks] = useState("");
+  const [docId, setDocId] = useState("");
+  const [attachmentModal, setAttachmentModal] = useState(false);
+  const [selectedAttachmentIndex, setSelectedAttachmentIndex] = useState(null);
+  const [attachments, setAttachments] = useState([]);
+  const [enquiryItems, setEnquiryItems] = useState(() =>
+    createEmptyEnquiryItems(8),
+  );
+
+  const handleCustomerChange = (val) => {
+    if (val != customerId) {
+      setCustomerId(val);
+      setEnquiryItems(createEmptyEnquiryItems(8));
+    }
+  };
+
+  const customerRef = useRef(null);
+
+  const { data: styleItemList } = useGetStyleItemMasterQuery({
+    params: { ...params },
+  });
+  const { data: uomList } = useGetUnitOfMeasurementMasterQuery({ params });
+
+  const [addData] = useAddEnquiryMutation();
+  const [updateData] = useUpdateEnquiryMutation();
+
+  const syncFormWithDb = useCallback(
+    (data) => {
+      setDocId(data?.docId ? data?.docId : "New");
+      setDocDate(
+        data?.docDate
+          ? moment.utc(data.docDate).format("YYYY-MM-DD")
+          : moment.utc(new Date()).format("YYYY-MM-DD"),
+      );
+      setUserDate(
+        data?.userDate
+          ? moment.utc(data.userDate).format("YYYY-MM-DD")
+          : moment.utc(new Date()).format("YYYY-MM-DD"),
+      );
+      setCustomerId(data?.customerId || "");
+      setRemarks(data?.remarks || "");
+      setAttachments(data?.attachments ? data?.attachments : []);
+      childRecord.current = data?.childRecord ? data?.childRecord : 0;
+
+      const initialItems = (data?.enquiryItems || []).map((item) => ({
+        id: item.id,
+        itemGroupId: item.itemGroupId || "",
+        styleItemId: item.styleItemId || "",
+        uomId: item.uomId || "",
+        hsnId: item.hsnId || "",
+        remarks: item.remarks || "",
+      }));
+
+      const emptyRowsCount = Math.max(0, 8 - initialItems.length);
+      const emptyRows = createEmptyEnquiryItems(emptyRowsCount);
+
+      setEnquiryItems([...initialItems, ...emptyRows]);
+    },
+    [id],
+  );
+
+  useEffect(() => {
+    if (id && singleData?.data) {
+      syncFormWithDb(singleData.data);
+    } else {
+      syncFormWithDb(undefined);
+    }
+  }, [isSingleFetching, isSingleLoading, id, syncFormWithDb, singleData]);
+
+  let data = {
+    id,
+    docDate,
+    userDate,
+    branchId,
+    userId,
+    customerId,
+    remarks,
+    finYearId,
+    attachments: attachments?.filter((i) => i.filePath),
+    docId,
+    enquiryItems: enquiryItems
+      ?.map((item, idx) => ({
+        ...item,
+        uiIndex: idx + 1,
+      }))
+      ?.filter((i) => i.styleItemId)
+      .map((item, idx) => ({
+        ...item,
+        uiIndex: item.uiIndex || idx + 1,
+        itemOrder: idx,
+      })),
+  };
+
+  const handleSubmitCustom = async (callback, data, text, nextProcess) => {
+    try {
+      const formData = new FormData();
+      for (let key in data) {
+        if (key == "attachments") {
+          formData.append(
+            key,
+            JSON.stringify(
+              data[key].map((i) => ({
+                ...i,
+                filePath:
+                  i.filePath instanceof File ? i.filePath.name : i.filePath,
+              })),
+            ),
+          );
+          data[key].forEach((option) => {
+            if (option?.filePath instanceof File) {
+              formData.append("images", option.filePath);
+            }
+          });
+        } else if (
+          Array.isArray(data[key]) ||
+          (typeof data[key] === "object" && data[key] !== null)
+        ) {
+          formData.append(key, JSON.stringify(data[key]));
+        } else {
+          formData.append(key, data[key]);
+        }
+      }
+      let returnData;
+      if (text === "Updated") {
+        returnData = await callback({ id, body: formData }).unwrap();
+      } else {
+        returnData = await callback(formData).unwrap();
+      }
+      if (returnData.statusCode === 1) {
+        Swal.fire({
+          icon: "error",
+          title: "Error",
+          text: returnData.message,
+        });
+      } else {
+        Swal.fire({
+          icon: "success",
+          title: `${text || "Saved"} Successfully`,
+          showConfirmButton: false,
+          timer: 2000,
+          didClose: () => {
+            invalidateItems();
+            dispatchInvalidate();
+
+            if (nextProcess == "new") {
+              setId(0);
+              setDocId("New");
+              syncFormWithDb(undefined);
+
+              setTimeout(() => {
+                customerRef.current?.focus();
+              }, 300);
+            }
+            if (nextProcess == "close") {
+              onClose();
+            }
+          },
+        });
+      }
+    } catch (error) {
+      console.log("handle", error);
+    }
+  };
+
+  const validateRows = (items) => {
+    const errors = [];
+    const seenItems = new Map();
+
+    items.forEach((item, index) => {
+      const rowIndex =
+        item.uiIndex !== undefined && item.uiIndex !== null
+          ? item.uiIndex
+          : item.itemOrder !== undefined
+            ? item.itemOrder + 1
+            : index + 1;
+
+      if (!item.styleItemId) {
+        errors.push(`Row ${rowIndex}: Item is required`);
+      } else {
+        const key = String(item.styleItemId);
+        if (seenItems.has(key)) {
+          const itemName =
+            findFromList(item.styleItemId, styleItemList?.data, "name") ||
+            `Item #${item.styleItemId}`;
+          errors.push(
+            `Row ${rowIndex}: Duplicate Item "${itemName}" (already selected in Row ${seenItems.get(key)})`,
+          );
+        } else {
+          seenItems.set(key, rowIndex);
+        }
+      }
+    });
+
+    return errors;
+  };
+
+  const validateData = (data) => {
+    const items = data?.enquiryItems || [];
+    const checks = [
+      { condition: !data.docDate, title: "Date is required!" },
+      { condition: !data.customerId, title: "Customer is required!" },
+      { condition: items.length === 0, title: "Enquiry Items are required!" },
+    ];
+
+    const failed = checks.find((c) => c.condition);
+    if (failed) {
+      Swal.fire({
+        icon: "warning",
+        title: failed.title,
+        timer: 1500,
+        showConfirmButton: false,
+      });
+      return false;
+    }
+
+    const rowErrors = validateRows(items);
+    if (rowErrors.length > 0) {
+      Swal.fire({
+        icon: "warning",
+        title: "Row Validation Error",
+        html: `<div style="text-align:left">${rowErrors.join("<br/>")}</div>`,
+      });
+      return false;
+    }
+
+    return true;
+  };
+
+  const saveData = (nextProcess) => {
+    if (!validateData(data)) {
+      return;
+    }
+    if (id) {
+      if (!window.confirm("Are you sure update the details ...?")) {
+        return;
+      }
+    }
+    if (id) {
+      handleSubmitCustom(updateData, data, "Updated", nextProcess);
+    } else {
+      handleSubmitCustom(addData, data, "Added", nextProcess);
+    }
+  };
+
+  const handleKeyDown = (event) => {
+    let charCode = String.fromCharCode(event.which).toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && charCode === "s") {
+      event.preventDefault();
+      saveData("close");
+    }
+  };
+
+  useEffect(() => {
+    customerRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (attachments?.length >= 5) return;
+    setAttachments((prev) => {
+      let newArray = Array.from({ length: 5 - prev?.length }, () => {
+        return { date: today, filePath: "", log: "", name: "" };
+      });
+      return [...prev, ...newArray];
+    });
+  }, [setAttachments, attachments]);
+
+  function handleInputChange(value, index, field) {
+    const newBlend = structuredClone(attachments);
+    newBlend[index][field] = value;
+    setAttachments(newBlend);
+  }
+
+  function openPreview(filePath) {
+    window.open(
+      filePath instanceof File
+        ? URL.createObjectURL(filePath)
+        : getImageUrlPath(filePath),
+    );
+  }
+
+  function addNewComments() {
+    setAttachments((prev) => [...prev, { log: "", date: today, filePath: "" }]);
+  }
+
+  function deleteRow(index) {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  let gridDisable = !customerId;
+
+  const headerContent = (
+    <div className="flex flex-col md:flex-row gap-2">
+      <div className="flex-none border border-slate-200 p-2 bg-white rounded-md shadow-sm">
+        <h2 className="text-[10px] font-bold text-gray-500 mb-1 uppercase border-b pb-0.5">
+          Basic Details
+        </h2>
+        <div className="flex gap-2">
+          <div className="w-32">
+            <ReusableInput label="Enquiry No" readOnly value={docId} />
+          </div>
+          <div className="w-28">
+            <ReusableInput
+              label="Enquiry Date"
+              value={docDate}
+              type={"date"}
+              required={true}
+              readOnly={true}
+              disabled
+            />
+          </div>
+          <div className="w-28">
+            <ReusableInput
+              label="User Date"
+              value={userDate}
+              setValue={setUserDate}
+              type={"date"}
+              required={true}
+              disabled={childRecord.current > 0 || isReadOnly}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 border border-slate-200 p-2 bg-white rounded-md shadow-sm">
+        <h2 className="text-[10px] font-bold text-gray-500 mb-1 uppercase border-b pb-0.5">
+          Customer Details
+        </h2>
+        <div className="grid grid-cols-12 gap-2">
+          <div className="col-span-4">
+            <DropdownWithModal
+              name="Customer"
+              options={dropDownListObject(
+                id
+                  ? customerList?.data?.filter((item) => item?.isCustomer)
+                  : customerList?.data?.filter(
+                      (item) => item?.active && item?.isCustomer,
+                    ),
+                "name",
+                "id",
+              )}
+              value={customerId}
+              setValue={handleCustomerChange}
+              required={true}
+              readOnly={isReadOnly}
+              addNewLabel="+ Add New Customer"
+              childComponent={PartyMaster}
+              addNewModalWidth="w-[90%] h-[95%]"
+              disabled={id}
+              ref={customerRef}
+            />
+          </div>
+          <div className="col-span-2">
+            <TextInput
+              name="Contact Person"
+              value={findFromList(
+                customerId,
+                customerList?.data,
+                "contactPersonName",
+              )}
+              disabled={true}
+            />
+          </div>
+          <div className="col-span-1">
+            <TextInput
+              name="Phone"
+              value={findFromList(
+                customerId,
+                customerList?.data,
+                "contactNumber",
+              )}
+              disabled={true}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const footerContent = (
+    <>
+      <CommonFormFooter
+        remarks={remarks}
+        setRemarks={setRemarks}
+        readOnly={isReadOnly}
+        hideTerms={true}
+        hasSummaryTitle="Enquiry Summary"
+        totalsRows={[
+          {
+            key: "",
+            label: " ",
+            value: null,
+            summaryColumn: "right",
+          },
+        ]}
+      />
+      <div className="flex flex-col md:flex-row gap-2 justify-between mt-4 pb-4 px-2">
+        {/* Left Buttons */}
+        <div className="flex gap-2 flex-wrap">
+          <button
+            onClick={() => saveData("close")}
+            disabled={isReadOnly || childRecord?.current > 0}
+            className={`bg-indigo-500 text-white px-2 py-1 rounded hover:bg-indigo-600 flex items-center text-xs font-medium ${isReadOnly || childRecord?.current > 0 ? "cursor-not-allowed opacity-50" : ""}`}
+          >
+            <HiX className="w-3.5 h-3.5 mr-2" />
+            {id ? "Update & Close " : "Save & Close"}
+          </button>
+
+          <button
+            onClick={() => saveData("new")}
+            disabled={isReadOnly || childRecord?.current > 0}
+            className={`bg-indigo-500 text-white px-2 py-1 rounded hover:bg-indigo-600 flex items-center text-xs font-medium ${isReadOnly || childRecord?.current > 0 ? "cursor-not-allowed opacity-50" : ""}`}
+          >
+            <HiOutlineRefresh className="w-3.5 h-3.5 mr-2" />
+            {id ? "Update & New " : "Save & New"}
+          </button>
+        </div>
+
+        {/* Right Buttons */}
+        <div className="flex gap-2 flex-wrap">
+          {!(
+            !id ||
+            (parentReadOnly && !(singleData?.data?.childRecord > 0)) === false
+          ) && (
+            <button
+              onClick={() => setReadOnly(false)}
+              className="bg-yellow-600 text-white px-2 py-1 rounded hover:bg-yellow-700 flex items-center text-xs font-medium"
+            >
+              <FiEdit2 className="w-3.5 h-3.5 mr-2" />
+              Edit
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedAttachmentIndex(null);
+              setAttachmentModal(true);
+            }}
+            className="flex items-center font-medium gap-1 px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700"
+          >
+            📎 Upload
+          </button>
+        </div>
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      {attachmentModal && (
+        <Modal
+          isOpen={attachmentModal}
+          onClose={() => {
+            setAttachmentModal(false);
+            setSelectedAttachmentIndex(null);
+          }}
+          widthClass="p-4 w-[600px] h-[420px]"
+        >
+          <div className="space-y-3">
+            <h2 className="text-base font-semibold text-slate-700">
+              Attachments
+            </h2>
+
+            <div
+              className="border-2 border-dashed border-indigo-300 rounded-lg p-4 text-center cursor-pointer hover:bg-indigo-50 transition"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const file = e.dataTransfer.files[0];
+                if (file && selectedAttachmentIndex !== null) {
+                  handleInputChange(
+                    renameFile(file),
+                    selectedAttachmentIndex,
+                    "filePath",
+                  );
+                }
+              }}
+              onClick={() =>
+                document.getElementById("modal-file-upload")?.click()
+              }
+            >
+              <p className="text-sm text-slate-500">
+                Drag & drop here, or{" "}
+                <span className="text-indigo-600 font-medium underline">
+                  click to browse
+                </span>
+              </p>
+              {selectedAttachmentIndex !== null ? (
+                <p className="text-xs text-indigo-500 mt-1">
+                  Uploading to row:{" "}
+                  <strong>{selectedAttachmentIndex + 1}</strong>
+                </p>
+              ) : (
+                <p className="text-xs text-slate-400 mt-1">
+                  Select a row below first
+                </p>
+              )}
+            </div>
+
+            <input
+              type="file"
+              id="modal-file-upload"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files[0] && selectedAttachmentIndex !== null) {
+                  handleInputChange(
+                    renameFile(e.target.files[0]),
+                    selectedAttachmentIndex,
+                    "filePath",
+                  );
+                  e.target.value = "";
+                }
+              }}
+              disabled={isReadOnly}
+            />
+
+            <div className="max-h-[200px] overflow-auto">
+              <div className="border-collapse bg-[#F1F1F0] shadow-sm overflow-auto">
+                <table className="bg-gray-200 text-gray-800 text-sm table-auto w-full">
+                  <thead className="py-2 font-medium sticky top-0">
+                    <tr>
+                      <th className="py-2 text-xs w-10 text-center border-r border-white/50">
+                        S.No
+                      </th>
+                      <th className="py-2 text-xs w-60 text-center border-r border-white/50">
+                        Name
+                      </th>
+                      <th className="py-2 text-xs w-60 text-center border-r border-white/50">
+                        File
+                      </th>
+                      <th className="py-2 text-xs w-10 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {attachments?.map((item, index) => (
+                      <tr
+                        key={index}
+                        onClick={() => setSelectedAttachmentIndex(index)}
+                        className={`transition-colors border-b border-gray-200 text-[12px] cursor-pointer ${
+                          index === selectedAttachmentIndex
+                            ? "bg-indigo-100 border-l-2 border-l-indigo-500"
+                            : index % 2 === 0
+                              ? "bg-white hover:bg-gray-50"
+                              : "bg-gray-100 hover:bg-gray-50"
+                        }`}
+                      >
+                        <td className="border-r border-white/50 h-8 text-center">
+                          {index + 1}
+                        </td>
+                        <td className="border-r border-white/50 h-8">
+                          <input
+                            type="text"
+                            className="text-left rounded py-1 px-2 w-full focus:outline-none focus:ring focus:border-blue-300 bg-transparent"
+                            value={item?.name}
+                            onChange={(e) =>
+                              handleInputChange(e.target.value, index, "name")
+                            }
+                            onClick={(e) => e.stopPropagation()}
+                            disabled={isReadOnly}
+                          />
+                        </td>
+                        <td className="border-r border-white/50 h-8 px-2">
+                          <div className="flex items-center gap-2">
+                            {!isReadOnly && (
+                              <label
+                                htmlFor={`modal-row-upload-${index}`}
+                                className="cursor-pointer flex items-center justify-center p-1 bg-gray-100 rounded hover:bg-gray-200"
+                                title="Attach file"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                📎
+                                <input
+                                  type="file"
+                                  id={`modal-row-upload-${index}`}
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    if (e.target.files[0]) {
+                                      handleInputChange(
+                                        renameFile(e.target.files[0]),
+                                        index,
+                                        "filePath",
+                                      );
+                                      e.target.value = "";
+                                    }
+                                  }}
+                                  disabled={isReadOnly}
+                                />
+                              </label>
+                            )}
+
+                            {item.filePath ? (
+                              <>
+                                <span className="truncate max-w-[120px] text-green-700 font-medium">
+                                  ✅ {item.filePath?.name ?? item.filePath}
+                                </span>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openPreview(item.filePath);
+                                  }}
+                                  className="text-blue-600 text-xs hover:underline"
+                                >
+                                  View
+                                </button>
+                                {!isReadOnly && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleInputChange("", index, "filePath");
+                                    }}
+                                    className="text-red-600 text-xs"
+                                    title="Remove file"
+                                    disabled={isReadOnly}
+                                  >
+                                    ✕
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-gray-400 italic text-xs">
+                                No file
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="w-[30px] border-gray-200 h-8">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                addNewComments();
+                              }}
+                              disabled={isReadOnly}
+                              className="flex items-center px-1 bg-blue-50 rounded"
+                            >
+                              <Plus size={18} className="text-blue-800" />
+                            </button>
+                            <button
+                              className="flex items-center px-1 bg-red-50 rounded"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteRow(index);
+                                if (selectedAttachmentIndex === index) {
+                                  setSelectedAttachmentIndex(null);
+                                }
+                              }}
+                              disabled={isReadOnly}
+                            >
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="h-4 w-4 text-red-800"
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                              >
+                                <path
+                                  fillRule="evenodd"
+                                  d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
+                                  clipRule="evenodd"
+                                />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                onClick={() => {
+                  setAttachmentModal(false);
+                  setSelectedAttachmentIndex(null);
+                }}
+                className="px-2 py-1 text-sm rounded bg-green-700 text-white hover:bg-green-800 border border-green-800"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      <TransactionLayout
+        title="Enquiry"
+        badge={<ModeChip id={id} readOnly={isReadOnly} />}
+        closeIcon={<IoArrowBackCircleSharp className="w-7 h-7" />}
+        onClose={onClose}
+        onKeyDown={handleKeyDown}
+        header={headerContent}
+        detailsLayout="default"
+        detailsLayouts={["default"]}
+        gridItems={
+          <EnquiryItems
+            enquiryItems={enquiryItems}
+            setEnquiryItems={setEnquiryItems}
+            readOnly={isReadOnly || childRecord.current > 0 || gridDisable}
+            styleItemList={styleItemList}
+            uomList={uomList}
+            id={id}
+          />
+        }
+        footer={footerContent}
+      />
+    </>
+  );
+};
+
+export default EnquiryForm;

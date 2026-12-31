@@ -134,6 +134,7 @@ model Branch {
   productionAllocations          ProductionAllocation[]
   packings                       Packing[]
   salesDeliveries                SalesDelivery[]
+  enquiry                        Enquiry[]
 }
 
 model UserOnBranch {
@@ -227,6 +228,8 @@ model User {
   PackingUpdatedBy               Packing[]              @relation(name: "updatedBy")
   salesCreatedBy                 SalesDelivery[]        @relation(name: "salesCreatedBy")
   salesUpdatedBy                 SalesDelivery[]        @relation(name: "salesUpdatedBy")
+  enquiriesCreatedBy             Enquiry[]              @relation(name: "createdBy")
+  enquiriesUpdatedBy             Enquiry[]              @relation(name: "updatedBy")
 }
 
 model Employee {
@@ -300,6 +303,7 @@ model FinYear {
   purchaseCancels       PurchaseCancel[]
   packings              Packing[]
   salesDeliveries       SalesDelivery[]
+  enquiries             Enquiry[]
 }
 
 model EmployeeCategory {
@@ -497,6 +501,7 @@ model Party {
   salesDeliveries          SalesDelivery[]           @relation("customer")
   salesDeliveries2         SalesDelivery[]           @relation("deliveryCustomer")
   productionAllocationDtls ProductionAllocationDtl[]
+  enquiries                Enquiry[]
 }
 
 model PartyBranch {
@@ -568,6 +573,8 @@ model attachments {
   purchaseInwardId Int?
   OrderEntry       OrderEntry?     @relation(fields: [orderEntryId], references: [id], onDelete: Cascade)
   orderEntryId     Int?
+  enquiry          Enquiry?        @relation(fields: [enquiryId], references: [id])
+  enquiryId        Int?
 }
 
 model Branchattachments {
@@ -630,6 +637,7 @@ model Uom {
   packingOrderItems      PackingOrderItems[]
   packingItems           PackingItems[]
   salesDeliveryItems     SalesDeliveryItems[]
+  enquiryItems           EnquiryItems[]
 }
 
 model ProductUomPriceDetails {
@@ -1006,6 +1014,7 @@ model StyleItem {
   packingOrderItems      PackingOrderItems[]
   salesDeliveryItems     SalesDeliveryItems[]
   styles                 Style[]
+  enquiryItems           EnquiryItems[]
 }
 
 model DeliveryChallan {
@@ -1230,6 +1239,7 @@ model Hsn {
   ProformaInvoiceItems   ProformaInvoiceItem[]
   packingOrderItems      PackingOrderItems[]
   salesDeliveryItems     SalesDeliveryItems[]
+  enquiryItems           EnquiryItems[]
 }
 
 model BranchType {
@@ -1726,6 +1736,7 @@ model ItemGroup {
   packingOrderItems      PackingOrderItems[]
   proformaInvoiceItems   ProformaInvoiceItem[]
   salesDeliveryItems     SalesDeliveryItems[]
+  enquiryItems           EnquiryItems[]
 }
 
 model SizeTemplate {
@@ -1882,6 +1893,48 @@ model ApprovalLevelLog {
   User            User?          @relation(fields: [userId], references: [id])
 }
 
+model Enquiry {
+  id           Int            @id @default(autoincrement())
+  docId        String         @unique
+  docDate      DateTime?
+  userDate     DateTime?
+  deliveryDate DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  createdBy    User?          @relation("createdBy", fields: [createdById], references: [id])
+  createdById  Int?
+  updatedBy    User?          @relation("updatedBy", fields: [updatedById], references: [id])
+  updatedById  Int?
+  Branch       Branch?        @relation(fields: [branchId], references: [id])
+  branchId     Int?
+  customer     Party?         @relation(fields: [customerId], references: [id])
+  customerId   Int?
+  finYearId    Int?
+  FinYear      FinYear?       @relation(fields: [finYearId], references: [id])
+  remarks      String?
+  attachments  attachments[]
+  enquiryItems EnquiryItems[]
+  orderEntries OrderEntry[]
+}
+
+model EnquiryItems {
+  id          Int          @id @default(autoincrement())
+  Enquiry     Enquiry      @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  enquiryId   Int
+  styleItemId Int?
+  StyleItem   StyleItem?   @relation(fields: [styleItemId], references: [id])
+  itemGroupId Int?
+  ItemGroup   ItemGroup?   @relation(fields: [itemGroupId], references: [id])
+  hsnId       Int?
+  Hsn         Hsn?         @relation(fields: [hsnId], references: [id])
+  uomId       Int?
+  Uom         Uom?         @relation(fields: [uomId], references: [id])
+  styleImage  String?
+  itemOrder   Int          @default(0)
+  remarks     String?
+  orderItems  OrderItems[]
+}
+
 model OrderEntry {
   id                Int                 @id @default(autoincrement())
   docId             String
@@ -1902,6 +1955,8 @@ model OrderEntry {
   orderType         String?
   orderBranch       Branch?             @relation("orderBranch", fields: [orderBranchId], references: [id])
   orderBranchId     Int?
+  Enquiry           Enquiry?            @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  enquiryId         Int?
   productionType    String?
   orderQty          Int?
   requirements      String?
@@ -1924,6 +1979,8 @@ model OrderItems {
   id              Int               @id @default(autoincrement())
   orderEntryId    Int?
   OrderEntry      OrderEntry?       @relation(fields: [orderEntryId], references: [id], onDelete: Cascade)
+  EnquiryItems    EnquiryItems?     @relation(fields: [enquiryItemsId], references: [id])
+  enquiryItemsId  Int?
   styleItemId     Int?
   StyleItem       StyleItem?        @relation(fields: [styleItemId], references: [id])
   itemGroupId     Int?

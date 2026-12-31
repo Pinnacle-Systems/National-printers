@@ -66,6 +66,7 @@ import {
   SalesDeliveryApi,
 } from "./uniformService";
 import OrderEntryApi from "./uniformService/OrderEntryService";
+import EnquiryApi from "./uniformService/EnquiryService";
 import ProformaInvoiceApi from "./uniformService/ProformaInvoiceService";
 import BoardMasterApi from "./services/boardService";
 import { ProductionAllocation } from "../HostelStore/Components";
@@ -124,6 +125,7 @@ const commonReducers = {
   purchaseReport: purchaseReportApi.reducer,
   approvalMaster: ApprovalMasterApi.reducer,
   orderEntry: OrderEntryApi.reducer,
+  enquiry: EnquiryApi.reducer,
   proformaInvoice: ProformaInvoiceApi.reducer,
   process: ProcessMasterApi.reducer,
   processGroup: ProcessGroupMasterApi.reducer,
@@ -190,6 +192,7 @@ const commonMiddleware = [
   purchaseReportApi.middleware,
   ApprovalMasterApi.middleware,
   OrderEntryApi.middleware,
+  EnquiryApi.middleware,
   ProformaInvoiceApi.middleware,
   ProcessMasterApi.middleware,
   ProcessGroupMasterApi.middleware,

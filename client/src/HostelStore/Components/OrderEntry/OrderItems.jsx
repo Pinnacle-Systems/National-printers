@@ -15,6 +15,7 @@ const OrderItems = ({
   orderItems,
   setOrderItems,
   readOnly,
+  isAgainstEnquiry = false,
   styleItemList,
   sizeList,
   uomList,
@@ -95,6 +96,7 @@ const OrderItems = ({
   };
 
   const addRow = () => {
+    if (isAgainstEnquiry) return;
     const newIndex = orderItems?.length || 0;
     setOrderItems([...(orderItems || []), EMPTY_ROW]);
     setTimeout(() => {
@@ -104,6 +106,7 @@ const OrderItems = ({
   };
 
   const deleteRow = (index) => {
+    if (isAgainstEnquiry) return;
     setOrderItems((prev) => {
       if (!prev || prev.length <= 8) {
         return (prev || []).map((item, i) =>
@@ -160,6 +163,7 @@ const OrderItems = ({
   };
 
   const handleRightClick = (event, rowIndex) => {
+    if (isAgainstEnquiry) return;
     event.preventDefault();
     setContextMenu({
       mouseX: event.clientX,
@@ -173,6 +177,7 @@ const OrderItems = ({
   };
 
   const handleDeleteAllRows = () => {
+    if (isAgainstEnquiry) return;
     setOrderItems(Array.from({ length: 8 }, () => ({ ...EMPTY_ROW })));
   };
 
@@ -219,7 +224,9 @@ const OrderItems = ({
               <tr
                 key={index}
                 className={`${index % 2 === 0 ? "bg-white" : "bg-gray-50"} h-7 cursor-pointer hover:bg-indigo-50`}
-                onContextMenu={(e) => !readOnly && handleRightClick(e, index)}
+                onContextMenu={(e) =>
+                  !readOnly && !isAgainstEnquiry && handleRightClick(e, index)
+                }
               >
                 <td className="text-[11px] text-center border-b border-r border-gray-300">
                   {index + 1}
@@ -263,9 +270,9 @@ const OrderItems = ({
                     options={(styleItemList?.data || [])
                       .filter((item) => (id ? true : item.active))
                       .map((item) => ({ label: item.name, value: item.id }))}
-                    readOnly={readOnly}
+                    readOnly={readOnly || isAgainstEnquiry}
                     placeholder=""
-                    addNew={true}
+                    addNew={!isAgainstEnquiry}
                     childComponent={StyleItemMaster}
                     addNewModalWidth="w-[1050px] max-w-[95vw]"
                   />
@@ -495,7 +502,7 @@ const OrderItems = ({
                         }
                       }
                     }}
-                    disabled={readOnly}
+                    disabled={readOnly || isAgainstEnquiry}
                     placeholder="Remarks"
                   />
                 </td>

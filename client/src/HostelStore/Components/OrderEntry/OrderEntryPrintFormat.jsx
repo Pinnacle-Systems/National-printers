@@ -393,6 +393,14 @@ const OrderEntryPrintFormat = ({
                 <Text style={styles.label}>Order Type</Text>
                 <Text style={styles.value}>: {data?.orderType}</Text>
               </View>
+              {data?.orderType === "AGAINST ENQUIRY" && (
+                <View style={styles.labelValueRow}>
+                  <Text style={styles.label}>Enquiry No</Text>
+                  <Text style={styles.value}>
+                    : {data?.enquiryDocId || data?.Enquiry?.docId || "-"}
+                  </Text>
+                </View>
+              )}
               <View style={styles.labelValueRow}>
                 <Text style={styles.label}>Production Type</Text>
                 <Text style={styles.value}>: {data?.productionType}</Text>
@@ -410,11 +418,13 @@ const OrderEntryPrintFormat = ({
           </View>
           <View style={styles.box}>
             <Text style={styles.sectionHeader}>
-              {data?.orderType == "ORDER"
+              {data?.orderType == "ORDER" ||
+              data?.orderType == "AGAINST ENQUIRY"
                 ? "CUSTOMER DETAILS"
                 : "BRANCH DETAILS"}
             </Text>
-            {data?.orderType == "ORDER" ? (
+            {data?.orderType == "ORDER" ||
+            data?.orderType == "AGAINST ENQUIRY" ? (
               <>
                 {" "}
                 <View style={styles.sectionBody}>

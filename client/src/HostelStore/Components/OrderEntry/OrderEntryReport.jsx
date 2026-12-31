@@ -36,6 +36,8 @@ const OrderEntryReport = ({
   const [searchCustomer, setSearchCustomer] = useState("");
   const [searchBranch, setSearchBranch] = useState("");
   const [searchOrderType, setSearchOrderType] = useState("");
+  const [searchProformaNo, setSearchProformaNo] = useState("");
+  const [searchProformaDate, setSearchProformaDate] = useState("");
 
   const [totalCount, setTotalCount] = useState(0);
   const [currentPageNumber, setCurrentPageNumber] = useState(1);
@@ -53,6 +55,8 @@ const OrderEntryReport = ({
     searchCustomer,
     searchOrderType,
     searchBranch,
+    searchProformaNo,
+    searchProformaDate,
   };
 
   useEffect(() => {
@@ -63,6 +67,8 @@ const OrderEntryReport = ({
     searchCustomer,
     searchOrderType,
     searchBranch,
+    searchProformaNo,
+    searchProformaDate,
   ]);
 
   const companyId = secureLocalStorage.getItem(
@@ -396,6 +402,12 @@ const OrderEntryReport = ({
                     <th className="w-80  px-3   font-medium text-[13px] text-gray-900  text-center ">
                       <div>Branch Name</div>
                     </th>
+                    <th className=" px-3  font-medium text-[13px]  text-gray-900  text-center w-36">
+                      <div>Proforma No</div>
+                    </th>
+                    <th className=" px-3  font-medium text-[13px]  text-gray-900  text-center w-32">
+                      <div>Proforma Date</div>
+                    </th>
                     {/* <th
                       className=" px-3 w-36  font-medium text-[13px]  text-gray-900  text-center "
                       rowSpan={2}
@@ -484,6 +496,28 @@ const OrderEntryReport = ({
                         }}
                       />
                     </th>
+                    <th className=" px-1 font-medium text-[13px]  text-gray-900  text-center w-36">
+                      <input
+                        type="text"
+                        className="text-black h-5   w-full   px-1 focus:outline-none border  border-gray-400 rounded-md"
+                        placeholder="Search"
+                        value={searchProformaNo}
+                        onChange={(e) => {
+                          setSearchProformaNo(e.target.value);
+                        }}
+                      />
+                    </th>
+                    <th className=" px-1 font-medium text-[13px]  text-gray-900  text-center w-32">
+                      <input
+                        type="text"
+                        className="text-black h-5   w-full   px-1 focus:outline-none border  border-gray-400 rounded-md"
+                        placeholder="Search"
+                        value={searchProformaDate}
+                        onChange={(e) => {
+                          setSearchProformaDate(e.target.value);
+                        }}
+                      />
+                    </th>
                   </tr>
                 </thead>
                 {isLoadingIndicator ? (
@@ -538,6 +572,16 @@ const OrderEntryReport = ({
                             <td className="py-1.5 text-left">
                               {" "}
                               {dataObj?.orderBranch?.branchName}
+                            </td>
+                            <td className="py-1.5 text-center">
+                              {dataObj.proformaDocId || "-"}
+                            </td>
+                            <td className="py-1.5 text-left">
+                              {dataObj.proformaDocDate
+                                ? getDateFromDateTimeToDisplay(
+                                    dataObj.proformaDocDate,
+                                  )
+                                : "-"}
                             </td>
                             {/* <td className="py-1.5 text-left">
                               <ApprovalBadge

@@ -10,6 +10,12 @@ async function get(req) {
       active: active ? Boolean(active) : undefined,
     },
     include: {
+      StyleItem: {
+        select: {
+          name: true,
+          id: true,
+        },
+      },
       _count: {
         select: {
           orderStyleItems: true,

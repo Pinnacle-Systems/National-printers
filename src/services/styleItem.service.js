@@ -115,6 +115,7 @@ async function get(req) {
           orderItems: true,
           inwardItems: true,
           styles: true,
+          enquiryItems: true,
         },
       },
       SizeTemplate: {
@@ -141,7 +142,8 @@ async function get(req) {
           color?._count.poItems +
           color?._count.inwardItems +
           color?._count.orderItems +
-          color?._count.styles,
+          color?._count.styles +
+          color?._count.enquiryItems,
       }),
     )),
   };
@@ -158,6 +160,9 @@ async function getOne(id) {
     where: { styleItemId: parseInt(id) },
   });
   const childRecodStyle = await prisma.style.count({
+    where: { styleItemId: parseInt(id) },
+  });
+  const childRecordEnquiry = await prisma.enquiryItems.count({
     where: { styleItemId: parseInt(id) },
   });
   const data = await prisma.styleItem.findUnique({
@@ -178,7 +183,8 @@ async function getOne(id) {
           childRecordPo +
           childRecordInward +
           childRecodOrderEntry +
-          childRecodStyle,
+          childRecodStyle +
+          childRecordEnquiry,
       },
     }),
   };

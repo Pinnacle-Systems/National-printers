@@ -771,16 +771,16 @@ const OrderStyleItems = ({
               <table className="w-full border-separate border-spacing-0 table-fixed text-[11px]">
                 <thead className="sticky top-0 z-20 bg-gray-100 text-gray-700 text-[11px] shadow-[0_-2px_0_0_#f3f4f6]">
                   <tr className="sticky top-0 z-20 bg-gray-100">
-                    <th className="sticky top-0 z-20 bg-gray-100 w-8 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                    <th className="sticky top-0 z-20 bg-gray-100 w-8 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                       S.No
                     </th>
-                    <th className="sticky top-0 z-20 bg-gray-100 w-48 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                    <th className="sticky top-0 z-20 bg-gray-100 w-48 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                       Style
                     </th>
-                    <th className="sticky top-0 z-20 bg-gray-100 w-28 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                    <th className="sticky top-0 z-20 bg-gray-100 w-28 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                       Type
                     </th>
-                    <th className="sticky top-0 z-20 bg-gray-100 w-16 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                    <th className="sticky top-0 z-20 bg-gray-100 w-16 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                       Qty
                     </th>
                   </tr>
@@ -795,7 +795,7 @@ const OrderStyleItems = ({
                         onContextMenu={(e) =>
                           !readOnly && handleRightClick(e, idx, "STYLE")
                         }
-                        className={`cursor-pointer transition-colors border-b border-slate-200 h-8 ${
+                        className={`cursor-pointer transition-colors border-b border-slate-200 h-7 ${
                           isSelected
                             ? "bg-indigo-50 font-medium"
                             : idx % 2 === 0
@@ -914,7 +914,7 @@ const OrderStyleItems = ({
                               }
                             }}
                             disabled={readOnly}
-                            className="w-full h-8 text-[11px] bg-transparent outline-none border-none cursor-pointer px-1"
+                            className="w-full h-full text-[11px] bg-transparent outline-none border-none cursor-pointer px-1"
                           >
                             <option value="Size">Size</option>
                             <option value="Barcode">Barcode</option>
@@ -958,7 +958,7 @@ const OrderStyleItems = ({
                                 focusChildBreakupFirstField(idx);
                               }
                             }}
-                            className="w-full h-8 text-right bg-transparent outline-none border-none cursor-pointer font-bold text-indigo-700 pr-2 select-none"
+                            className="w-full h-full text-right bg-transparent outline-none border-none cursor-pointer font-bold text-indigo-700 pr-2 select-none"
                           />
                         </td>
                       </tr>
@@ -1030,16 +1030,16 @@ const OrderStyleItems = ({
                   <table className="w-full border-separate border-spacing-0 table-fixed text-[11px]">
                     <thead className="sticky top-0 z-20 bg-gray-100 text-gray-700 text-[11px] shadow-[0_-2px_0_0_#f3f4f6]">
                       <tr className="sticky top-0 z-20 bg-gray-100">
-                        <th className="sticky top-0 z-20 bg-gray-100 w-10 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 w-10 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           S.No
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           Barcode From
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           Barcode To
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 w-20 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 w-20 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           Qty
                         </th>
                       </tr>
@@ -1048,7 +1048,7 @@ const OrderStyleItems = ({
                       {activeStyle.sizeBreakup?.map((item, idx) => (
                         <tr
                           key={idx}
-                          className={`h-8 border-b border-slate-200 transition-colors ${
+                          className={`h-7 border-b border-slate-200 transition-colors ${
                             idx % 2 === 0
                               ? "bg-white hover:bg-slate-50"
                               : "bg-gray-50 hover:bg-slate-50"
@@ -1064,7 +1064,7 @@ const OrderStyleItems = ({
                             <input
                               id={`barcodeFrom-${idx}`}
                               type="text"
-                              className="w-full h-8 border-none bg-transparent px-1 text-[11px] outline-none"
+                              className="w-full h-full border-none bg-transparent px-1 text-[11px] outline-none"
                               value={item.barcodeFrom || ""}
                               onChange={(e) =>
                                 handleSizeBreakupChange(
@@ -1092,7 +1092,7 @@ const OrderStyleItems = ({
                             <input
                               id={`barcodeTo-${idx}`}
                               type="text"
-                              className="w-full h-8 border-none bg-transparent px-1 text-[11px] outline-none"
+                              className="w-full h-full border-none bg-transparent px-1 text-[11px] outline-none"
                               value={item.barcodeTo || ""}
                               onChange={(e) =>
                                 handleSizeBreakupChange(
@@ -1120,7 +1120,7 @@ const OrderStyleItems = ({
                             <input
                               id={`barcodeQty-${idx}`}
                               type="number"
-                              className="w-full h-8 border-none text-right pr-2 bg-transparent text-[11px] font-bold text-indigo-700 outline-none"
+                              className="w-full h-full border-none text-right pr-2 bg-transparent text-[11px] font-bold text-indigo-700 outline-none"
                               value={
                                 item.qty !== undefined &&
                                 item.qty !== null &&
@@ -1186,13 +1186,13 @@ const OrderStyleItems = ({
                   <table className="w-full border-separate border-spacing-0 table-fixed text-[11px]">
                     <thead className="sticky top-0 z-20 bg-gray-100 text-gray-700 text-[11px] shadow-[0_-2px_0_0_#f3f4f6]">
                       <tr className="sticky top-0 z-20 bg-gray-100">
-                        <th className="sticky top-0 z-20 bg-gray-100 w-10 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 w-10 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           S.No
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           {currentTrackingType === "None" ? " " : "Size"}
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 w-24 px-1 py-1.5 text-center font-bold border-t border-b border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 w-24 px-1 py-1 text-center font-bold border-t border-b border-slate-200">
                           Qty
                         </th>
                       </tr>
@@ -1205,7 +1205,7 @@ const OrderStyleItems = ({
                         return (
                           <tr
                             key={idx}
-                            className={`h-8 border-b border-slate-200 transition-colors ${
+                            className={`h-7 border-b border-slate-200 transition-colors ${
                               isRowDisabled
                                 ? "bg-gray-100/70 opacity-60 cursor-not-allowed"
                                 : idx % 2 === 0
@@ -1291,7 +1291,7 @@ const OrderStyleItems = ({
                               <input
                                 id={`sizeQty-${idx}`}
                                 type="number"
-                                className={`w-full h-8 border-none text-right pr-2 bg-transparent text-[11px] font-bold ${
+                                className={`w-full h-full border-none text-right pr-2 bg-transparent text-[11px] font-bold ${
                                   isRowDisabled
                                     ? "text-gray-400 cursor-not-allowed"
                                     : "text-indigo-700"
@@ -1374,19 +1374,19 @@ const OrderStyleItems = ({
                   <table className="w-full border-separate border-spacing-0 table-fixed text-[11px]">
                     <thead className="sticky top-0 z-20 bg-gray-100 text-gray-700 text-[11px] shadow-[0_-2px_0_0_#f3f4f6]">
                       <tr className="sticky top-0 z-20 bg-gray-100">
-                        <th className="sticky top-0 z-20 bg-gray-100 w-10 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 w-10 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           S.No
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 w-36 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 w-36 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           Size
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           Barcode From
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           Barcode To
                         </th>
-                        <th className="sticky top-0 z-20 bg-gray-100 w-20 px-1 py-1.5 text-center font-bold border-t border-b border-r border-slate-200">
+                        <th className="sticky top-0 z-20 bg-gray-100 w-20 px-1 py-1 text-center font-bold border-t border-b border-r border-slate-200">
                           Qty
                         </th>
                       </tr>
@@ -1395,7 +1395,7 @@ const OrderStyleItems = ({
                       {activeStyle.sizeBreakup?.map((item, idx) => (
                         <tr
                           key={idx}
-                          className={`h-8 border-b border-slate-200 transition-colors ${
+                          className={`h-7 border-b border-slate-200 transition-colors ${
                             idx % 2 === 0
                               ? "bg-white hover:bg-slate-50"
                               : "bg-gray-50 hover:bg-slate-50"
@@ -1469,7 +1469,7 @@ const OrderStyleItems = ({
                             <input
                               id={`sizeBarcodeFrom-${idx}`}
                               type="text"
-                              className="w-full h-8 border-none bg-transparent px-1 text-[11px] outline-none"
+                              className="w-full h-full border-none bg-transparent px-1 text-[11px] outline-none"
                               value={item.barcodeFrom || ""}
                               onChange={(e) =>
                                 handleSizeBreakupChange(
@@ -1498,7 +1498,7 @@ const OrderStyleItems = ({
                             <input
                               id={`sizeBarcodeTo-${idx}`}
                               type="text"
-                              className="w-full h-8 border-none bg-transparent px-1 text-[11px] outline-none"
+                              className="w-full h-full border-none bg-transparent px-1 text-[11px] outline-none"
                               value={item.barcodeTo || ""}
                               onChange={(e) =>
                                 handleSizeBreakupChange(
@@ -1527,7 +1527,7 @@ const OrderStyleItems = ({
                             <input
                               id={`sizeBarcodeQty-${idx}`}
                               type="number"
-                              className="w-full h-8 border-none text-right pr-2 bg-transparent text-[11px] font-bold text-indigo-700 outline-none"
+                              className="w-full h-full border-none text-right pr-2 bg-transparent text-[11px] font-bold text-indigo-700 outline-none"
                               value={
                                 item.qty !== undefined &&
                                 item.qty !== null &&

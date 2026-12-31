@@ -15,7 +15,8 @@ async function get(req) {
         include: {
             _count: {
                 select: {
-                    styleItems: true
+                    styleItems: true,
+                    enquiryItems: true
                 }
             }
         }
@@ -23,14 +24,16 @@ async function get(req) {
     return {
         statusCode: 0, data: data = data.map(color => ({
             ...color,
-            childRecord: color?._count.styleItems > 0
+            childRecord: color?._count.styleItems + color?._count.enquiryItems > 0
         })),
     };
 }
 
 
 async function getOne(id) {
-    const childRecord = await prisma.styleItem.count({ where: { uomId: parseInt(id) } });
+    const childRecordStyleItem = await prisma.styleItem.count({ where: { uomId: parseInt(id) } });
+    const childRecordEnquiry = await prisma.enquiryItems.count({ where: { uomId: parseInt(id) } });
+    const childRecord = childRecordStyleItem + childRecordEnquiry;
     // const childRecord = 0;
     const data = await prisma.uom.findUnique({
         where: {

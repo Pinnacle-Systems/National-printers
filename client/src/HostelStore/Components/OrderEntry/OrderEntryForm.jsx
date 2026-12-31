@@ -6,7 +6,7 @@ import {
   ReusableInput,
   TextInput,
 } from "../../../Inputs";
-import { poTypes, productionTypes } from "../../../Utils/DropdownData";
+import { orderEntryTypes, productionTypes } from "../../../Utils/DropdownData";
 import { FiCheck, FiEdit2, FiPrinter, FiSave, FiSend } from "react-icons/fi";
 import { useCallback, useEffect, useRef, useState } from "react";
 import moment from "moment";
@@ -30,6 +30,10 @@ import {
   useGetOrderEntryByIdQuery,
   useUpdateOrderEntryMutation,
 } from "../../../redux/uniformService/OrderEntryService.js";
+import {
+  useGetOrderEnquiryListQuery,
+  useLazyGetEnquiryByIdQuery,
+} from "../../../redux/uniformService/EnquiryService.js";
 import { QRCodeCanvas } from "qrcode.react";
 import { PDFViewer } from "@react-pdf/renderer";
 import OrderEntryPrintFormat from "./OrderEntryPrintFormat.jsx";
@@ -115,6 +119,8 @@ const OrderEntryForm = ({
   const [remarks, setRemarks] = useState("");
   const [requirements, setRequirements] = useState("");
   const [orderType, setOrderType] = useState("ORDER");
+  const [enquiryId, setEnquiryId] = useState("");
+  const [enquiryDocId, setEnquiryDocId] = useState("");
   const [productionType, setProductionType] = useState("SAMPLE");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [docId, setDocId] = useState("");
@@ -127,10 +133,13 @@ const OrderEntryForm = ({
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [orderItems, setOrderItems] = useState(() => createEmptyOrderItems(8));
+  const [enquiryDocNo, setEnquiryDocNo] = useState("");
 
   const handleOrderTypeChange = (val) => {
     if (val != orderType) {
       setOrderType(val);
+      setEnquiryId("");
+      setEnquiryDocId("");
       setCustomerId("");
       setOrderBranchId("");
       setOrderItems(createEmptyOrderItems(8));
@@ -172,6 +181,11 @@ const OrderEntryForm = ({
   const { data: itemGroupList } = useGetItemGroupMasterQuery({
     params: { companyId },
   });
+  const { data: enquiryList } = useGetOrderEnquiryListQuery(
+    { params: { branchId, finYearId } },
+    { skip: orderType !== "AGAINST ENQUIRY" },
+  );
+  const [triggerGetEnquiryById] = useLazyGetEnquiryByIdQuery();
 
   const [addData] = useAddOrderEntryMutation();
   const [updateData] = useUpdateOrderEntryMutation();
@@ -192,6 +206,8 @@ const OrderEntryForm = ({
           : moment.utc(new Date()).format("YYYY-MM-DD"),
       );
       setOrderType(data?.orderType || "ORDER");
+      setEnquiryId(data?.enquiryId || "");
+      setEnquiryDocId(data?.Enquiry?.docId || "");
       setProductionType(data?.productionType || "SAMPLE");
       setCustomerId(data?.customerId || "");
       setOrderBranchId(data?.orderBranchId || "");
@@ -204,6 +220,7 @@ const OrderEntryForm = ({
           ? moment.utc(data.deliveryDate).format("YYYY-MM-DD")
           : "",
       );
+      setEnquiryDocNo(data?.Enquiry?.docId || "");
       setTermsId(data?.termsId || "");
       // ── Smart childRecord tracking (File 2) ─────────────────────────────
       childRecord.current = data?.childRecord ? data?.childRecord : 0;
@@ -236,6 +253,7 @@ const OrderEntryForm = ({
         }
         return {
           id: item.id,
+          enquiryItemsId: item.enquiryItemsId || "",
           itemGroupId: item.itemGroupId || "",
           styleItemId: item.styleItemId || "",
           uomId: item.uomId || "",
@@ -268,12 +286,59 @@ const OrderEntryForm = ({
     }
   }, [isSingleFetching, isSingleLoading, id, syncFormWithDb, singleData]);
 
+  useEffect(() => {
+    if (orderType === "AGAINST ENQUIRY" && enquiryId && !id) {
+      const fetchEnquiryDetails = async () => {
+        try {
+          const res = await triggerGetEnquiryById(enquiryId).unwrap();
+          if (res?.data) {
+            const enquiry = res.data;
+            setEnquiryDocId(enquiry.docId || "");
+            setCustomerId(enquiry.customerId || "");
+            if (enquiry.enquiryItems && enquiry.enquiryItems.length > 0) {
+              const mappedItems = enquiry.enquiryItems.map((ei) => ({
+                enquiryItemsId: ei.id,
+                itemGroupId: ei.itemGroupId || "",
+                styleItemId: ei.styleItemId || "",
+                uomId: ei.uomId || "",
+                gsmId: "",
+                hsnId: ei.hsnId || "",
+                orderQty: "",
+                price:
+                  ei.StyleItem?.price !== undefined &&
+                  ei.StyleItem?.price !== null
+                    ? Number(ei.StyleItem.price).toFixed(2)
+                    : "",
+                remarks: ei.remarks || "",
+                description: "",
+                orderStyleItems: [],
+              }));
+              const emptyRowsCount = Math.max(0, 8 - mappedItems.length);
+              setOrderItems([
+                ...mappedItems,
+                ...createEmptyOrderItems(emptyRowsCount),
+              ]);
+            } else {
+              setOrderItems(createEmptyOrderItems(8));
+            }
+          }
+        } catch (error) {
+          console.error("Failed to fetch enquiry details", error);
+        }
+      };
+      fetchEnquiryDetails();
+    }
+  }, [orderType, enquiryId, triggerGetEnquiryById, id]);
+
   let data = {
     id,
     docDate,
     branchId,
     userId,
     orderType,
+    enquiryId,
+    enquiryDocId:
+      enquiryDocId || findFromList(enquiryId, enquiryList?.data, "docId"),
     productionType,
     customerId,
     orderBranchId,
@@ -682,11 +747,21 @@ const OrderEntryForm = ({
         title: "Production Type is required!",
       },
       {
-        condition: data.orderType === "ORDER" && !data.deliveryDate,
+        condition:
+          (data.orderType === "ORDER" ||
+            data.orderType === "AGAINST ENQUIRY") &&
+          !data.deliveryDate,
         title: "Delivery Date is required!",
       },
       {
-        condition: data.orderType === "ORDER" && !data.customerId,
+        condition: data.orderType === "AGAINST ENQUIRY" && !data.enquiryId,
+        title: "Enquiry No is required!",
+      },
+      {
+        condition:
+          (data.orderType === "ORDER" ||
+            data.orderType === "AGAINST ENQUIRY") &&
+          !data.customerId,
         title: "Customer is required!",
       },
       {
@@ -919,18 +994,48 @@ const OrderEntryForm = ({
           Order Details
         </h2>
         <div className="flex gap-2">
-          <div className="w-32">
+          <div className="w-36">
             <DropdownInput
               name="Order Type"
-              options={poTypes}
+              options={orderEntryTypes}
               value={orderType}
               setValue={handleOrderTypeChange}
               required={true}
               readOnly={isReadOnly}
-              disabled={childRecord.current > 0 || isReadOnly}
+              disabled={id}
               ref={customerRef}
             />
           </div>
+          {orderType === "AGAINST ENQUIRY" && (
+            <div className="w-36">
+              {id ? (
+                <>
+                  <TextInput
+                    name="Enquiry No"
+                    value={enquiryDocNo}
+                    disabled={true}
+                  />
+                </>
+              ) : (
+                <>
+                  {" "}
+                  <DropdownInput
+                    name="Enquiry No"
+                    options={dropDownListObject(
+                      enquiryList?.data || [],
+                      "docId",
+                      "id",
+                    )}
+                    value={enquiryId}
+                    setValue={setEnquiryId}
+                    required={true}
+                    readOnly={isReadOnly || !!id}
+                    disabled={childRecord.current > 0 || isReadOnly || !!id}
+                  />
+                </>
+              )}
+            </div>
+          )}
           <div className="w-32">
             <DropdownInput
               name="Production Type"
@@ -947,7 +1052,9 @@ const OrderEntryForm = ({
               name="Delivery Date"
               value={deliveryDate}
               setValue={setDeliveryDate}
-              required={orderType === "ORDER"}
+              required={
+                orderType === "ORDER" || orderType === "AGAINST ENQUIRY"
+              }
               disabled={childRecord.current > 0 || isReadOnly}
               type={"date"}
             />
@@ -957,10 +1064,12 @@ const OrderEntryForm = ({
 
       <div className="flex-1 border border-slate-200 p-2 bg-white rounded-md shadow-sm">
         <h2 className="text-[10px] font-bold text-gray-500 mb-1 uppercase border-b pb-0.5">
-          {orderType == "ORDER" ? "Customer Details" : "Branch Details"}
+          {orderType == "ORDER" || orderType == "AGAINST ENQUIRY"
+            ? "Customer Details"
+            : "Branch Details"}
         </h2>
         <div className="grid grid-cols-12 gap-2">
-          {orderType == "ORDER" ? (
+          {orderType == "ORDER" || orderType == "AGAINST ENQUIRY" ? (
             <>
               <div className="col-span-6">
                 <DropdownWithModal
@@ -977,11 +1086,15 @@ const OrderEntryForm = ({
                   value={customerId}
                   setValue={handleCustomerChange}
                   required={true}
-                  readOnly={isReadOnly}
+                  readOnly={isReadOnly || orderType === "AGAINST ENQUIRY"}
                   addNewLabel="+ Add New Customer"
                   childComponent={PartyMaster}
                   addNewModalWidth="w-[90%] h-[95%]"
-                  disabled={childRecord.current > 0 || isReadOnly}
+                  disabled={
+                    childRecord.current > 0 ||
+                    isReadOnly ||
+                    orderType === "AGAINST ENQUIRY"
+                  }
                 />
               </div>
               <div className="col-span-4">
@@ -1022,6 +1135,28 @@ const OrderEntryForm = ({
                   required={true}
                   readOnly={isReadOnly}
                   disabled={childRecord.current > 0 || isReadOnly}
+                />
+              </div>
+              <div className="col-span-4">
+                <TextInput
+                  name="Contact Person"
+                  value={findFromList(
+                    orderBranchId,
+                    branchList?.data,
+                    "contactName",
+                  )}
+                  disabled={true}
+                />
+              </div>
+              <div className="col-span-2">
+                <TextInput
+                  name="Phone"
+                  value={findFromList(
+                    orderBranchId,
+                    branchList?.data,
+                    "contactMobile",
+                  )}
+                  disabled={true}
                 />
               </div>
             </>
@@ -1588,6 +1723,7 @@ const OrderEntryForm = ({
             orderItems={orderItems}
             setOrderItems={setOrderItems}
             readOnly={isReadOnly || childRecord.current > 0 || gridDisable}
+            isAgainstEnquiry={orderType === "AGAINST ENQUIRY"}
             styleItemList={styleItemList}
             sizeList={sizeList}
             uomList={uomList}

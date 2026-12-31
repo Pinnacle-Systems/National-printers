@@ -53,6 +53,12 @@ export const poTypes = [
   { show: "GENERAL", value: "GENERAL" },
 ];
 
+export const orderEntryTypes = [
+  { show: "ORDER", value: "ORDER" },
+  { show: "GENERAL", value: "GENERAL" },
+  { show: "AGAINST ENQUIRY", value: "AGAINST ENQUIRY" },
+];
+
 export const paymentTypes = [
   { show: "Against Bill", value: "AgainstBill" },
   { show: "Advance", value: "Advance" },
