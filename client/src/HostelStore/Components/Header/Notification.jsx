@@ -12,7 +12,7 @@ import { TICK_ICON, VIEW } from "../../../icons";
 
 const STATUS_DISPLAY = {
   APPROVED: { label: "✅ Approved", isSelfResult: true },
-  REJECTED: { label: "↩️ Sent Back", isSelfResult: true },
+  REJECTED: { label: "❌ Rejected", isSelfResult: true },
   SUPERSEDED: { label: "🔄 Re-approval Needed", isSelfResult: true },
   PENDING: { label: "⏳ Awaiting Approval", isSelfResult: false },
   _DEFAULT: { label: "🔔 Approval Request", isSelfResult: false },

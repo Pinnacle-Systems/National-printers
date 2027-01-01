@@ -1,7 +1,8 @@
 import { IoArrowBackCircleSharp } from "react-icons/io5";
 import { ReusableInput, TextInput } from "../../../Inputs";
-import { FiEdit2 } from "react-icons/fi";
+import { FiCheck, FiEdit2, FiSend, FiX } from "react-icons/fi";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDispatch } from "react-redux";
 import moment from "moment";
 import {
   findFromList,
@@ -18,11 +19,13 @@ import { DropdownWithModal } from "../../../Inputs/Reuseable.js";
 import Modal from "../../../UiComponents/Modal/index.js";
 import { getImageUrlPath } from "../../../Constants/index.js";
 import { Plus } from "lucide-react";
-import {
+import EnquiryApi, {
   useAddEnquiryMutation,
   useGetEnquiryByIdQuery,
   useUpdateEnquiryMutation,
+  useSendLayoutApprovalMutation,
 } from "../../../redux/uniformService/EnquiryService.js";
+import { useAddApprovalStausMutation } from "../../../redux/uniformService/PoServices.js";
 import EnquiryItems from "./EnquiryItems.jsx";
 import { useGetStyleItemMasterQuery } from "../../../redux/services/StyleItemMasterService.js";
 import { useGetUnitOfMeasurementMasterQuery } from "../../../redux/uniformService/UnitOfMeasurementServices.js";
@@ -48,9 +51,12 @@ const EnquiryForm = ({
   readOnly: parentReadOnly,
   setReadOnly,
   customerList,
+  userData,
+  canApprove,
 }) => {
   const today = new Date();
 
+  const dispatch = useDispatch();
   const [dispatchInvalidate] = useInvalidateTags();
   const { userId, finYearId, branchId, companyId } = getCommonParams();
   const params = {
@@ -67,6 +73,14 @@ const EnquiryForm = ({
 
   const childRecord = useRef(0);
   const isReadOnly = parentReadOnly;
+  const status = singleData?.data?.approvalStatus?.status;
+  const isDisabled =
+    (status === "APPROVED" || status === "PENDING") && !canApprove;
+
+  const [approvalModal, setApprovalModal] = useState(false);
+  const [actionType, setActionType] = useState("");
+  const [approvalRemarks, setApprovalRemarks] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
 
   const [docDate, setDocDate] = useState(
     moment.utc(today).format("YYYY-MM-DD"),
@@ -100,6 +114,108 @@ const EnquiryForm = ({
 
   const [addData] = useAddEnquiryMutation();
   const [updateData] = useUpdateEnquiryMutation();
+  const [sendLayoutApproval] = useSendLayoutApprovalMutation();
+  const [addApprovalStatus] = useAddApprovalStausMutation();
+
+  const handleApprovalAction = (type) => {
+    setActionType(type);
+    setApprovalRemarks("");
+    setApprovalModal(true);
+  };
+
+  const handleConfirmAction = async () => {
+    if (actionType === "REJECT" && !approvalRemarks.trim()) {
+      Swal.fire({
+        icon: "warning",
+        title: "Validation Error",
+        text: "Remarks required for rejection!",
+      });
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const result = await addApprovalStatus({
+        userId: userData?.id,
+        remarks: approvalRemarks || null,
+        actionType,
+        referenceId: id,
+        referencePage: "ENQUIRY",
+        recordData: {},
+      }).unwrap();
+
+      if (result.statusCode === 0) {
+        dispatch(EnquiryApi.util.invalidateTags(["enquiry"]));
+        Swal.fire({
+          icon: "success",
+          title: "Success",
+          text:
+            result.message ||
+            (actionType === "APPROVE"
+              ? "Layout Approved!"
+              : "Rejected!"),
+          timer: 2000,
+          showConfirmButton: false,
+        });
+        setApprovalModal(false);
+        onClose();
+      } else {
+        Swal.fire({
+          icon: "error",
+          title: "Action Failed",
+          text: result.message || "Action failed",
+        });
+        setApprovalModal(false);
+      }
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err?.data?.message || "Something went wrong!",
+      });
+      setApprovalModal(false);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSendLayout = async () => {
+    const confirm = await Swal.fire({
+      icon: "question",
+      title: "Send Layout for Approval?",
+      text: `Send ${docId} for Layout Approval?`,
+      showCancelButton: true,
+      confirmButtonText: "Yes, Send Layout",
+      cancelButtonText: "Cancel",
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await sendLayoutApproval({
+        id,
+        userId: userData?.id,
+      }).unwrap();
+      if (res?.statusCode === 0) {
+        Swal.fire({
+          icon: "success",
+          title: "Layout Sent for Approval",
+          timer: 1500,
+          showConfirmButton: false,
+        });
+      } else {
+        Swal.fire({
+          icon: "error",
+          title: "Failed",
+          text: res?.message || "Could not send layout for approval",
+        });
+      }
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err?.data?.message || "Something went wrong!",
+      });
+    }
+  };
 
   const syncFormWithDb = useCallback(
     (data) => {
@@ -475,8 +591,8 @@ const EnquiryForm = ({
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={() => saveData("close")}
-            disabled={isReadOnly || childRecord?.current > 0}
-            className={`bg-indigo-500 text-white px-2 py-1 rounded hover:bg-indigo-600 flex items-center text-xs font-medium ${isReadOnly || childRecord?.current > 0 ? "cursor-not-allowed opacity-50" : ""}`}
+            disabled={isReadOnly || isDisabled || childRecord?.current > 0}
+            className={`bg-indigo-500 text-white px-2 py-1 rounded hover:bg-indigo-600 flex items-center text-xs font-medium ${isReadOnly || isDisabled || childRecord?.current > 0 ? "cursor-not-allowed opacity-50" : ""}`}
           >
             <HiX className="w-3.5 h-3.5 mr-2" />
             {id ? "Update & Close " : "Save & Close"}
@@ -484,19 +600,60 @@ const EnquiryForm = ({
 
           <button
             onClick={() => saveData("new")}
-            disabled={isReadOnly || childRecord?.current > 0}
-            className={`bg-indigo-500 text-white px-2 py-1 rounded hover:bg-indigo-600 flex items-center text-xs font-medium ${isReadOnly || childRecord?.current > 0 ? "cursor-not-allowed opacity-50" : ""}`}
+            disabled={isReadOnly || isDisabled || childRecord?.current > 0}
+            className={`bg-indigo-500 text-white px-2 py-1 rounded hover:bg-indigo-600 flex items-center text-xs font-medium ${isReadOnly || isDisabled || childRecord?.current > 0 ? "cursor-not-allowed opacity-50" : ""}`}
           >
             <HiOutlineRefresh className="w-3.5 h-3.5 mr-2" />
             {id ? "Update & New " : "Save & New"}
           </button>
+
+          {id &&
+            (!singleData?.data?.sendLayoutApproval ||
+              status === "REJECTED") && (
+              <button
+                type="button"
+                onClick={handleSendLayout}
+                className="bg-indigo-700 text-white px-2 py-1 rounded hover:bg-indigo-800 flex items-center text-xs font-medium"
+              >
+                <FiSend className="w-3.5 h-3.5 mr-2" />
+                Send Layout
+              </button>
+            )}
+
+          {id &&
+            singleData?.data?.sendLayoutApproval &&
+            status === "PENDING" &&
+            canApprove && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleApprovalAction("REJECT")}
+                  disabled={isReadOnly}
+                  className={`bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700 flex items-center text-xs font-medium ${isReadOnly ? "cursor-not-allowed opacity-50" : ""}`}
+                >
+                  <FiX className="w-3.5 h-3.5 mr-2" />
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleApprovalAction("APPROVE")}
+                  disabled={isReadOnly}
+                  className={`bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700 flex items-center text-xs font-medium ${isReadOnly ? "cursor-not-allowed opacity-50" : ""}`}
+                >
+                  <FiCheck className="w-3.5 h-3.5 mr-2" />
+                  Approve
+                </button>
+              </>
+            )}
         </div>
 
         {/* Right Buttons */}
         <div className="flex gap-2 flex-wrap">
           {!(
             !id ||
-            (parentReadOnly && !(singleData?.data?.childRecord > 0)) === false
+            (parentReadOnly && !(singleData?.data?.childRecord > 0)) ===
+              false ||
+            isDisabled
           ) && (
             <button
               onClick={() => setReadOnly(false)}
@@ -524,6 +681,93 @@ const EnquiryForm = ({
 
   return (
     <>
+      <Modal
+        isOpen={approvalModal}
+        onClose={() => setApprovalModal(false)}
+        widthClass="w-[420px]"
+      >
+        <div className="space-y-4">
+          <h2
+            className={`text-base font-semibold ${
+              actionType === "APPROVE" ? "text-green-700" : "text-red-700"
+            }`}
+          >
+            {actionType === "APPROVE" ? "✅ Approve Layout" : "❌ Reject Layout"}
+          </h2>
+
+          <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs space-y-1.5">
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Enquiry No</span>
+              <span className="font-medium text-gray-800">{docId}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Customer</span>
+              <span className="font-medium text-gray-800">
+                {findFromList(customerId, customerList?.data, "name")}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Current Approval</span>
+              <span
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  status === "APPROVED"
+                    ? "bg-green-100 text-green-700"
+                    : status === "REJECTED"
+                      ? "bg-red-100 text-red-700"
+                      : "bg-orange-100 text-orange-700"
+                }`}
+              >
+                {status === "PENDING" ? "Waiting For Approval" : status}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">
+              Remarks{" "}
+              {actionType === "REJECT" && (
+                <span className="text-red-500">* required</span>
+              )}
+            </label>
+            <textarea
+              rows={3}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-300 resize-none"
+              placeholder={
+                actionType === "APPROVE"
+                  ? "Optional remarks..."
+                  : "Reason for rejection (required)..."
+              }
+              value={approvalRemarks}
+              onChange={(e) => setApprovalRemarks(e.target.value)}
+              autoFocus
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              onClick={() => setApprovalModal(false)}
+              className="px-4 py-1.5 text-xs rounded text-white hover:bg-red-600 bg-red-500"
+            >
+              Cancel
+            </button>
+            <button
+              disabled={actionLoading}
+              onClick={handleConfirmAction}
+              className={`px-4 py-1.5 text-xs rounded text-white font-semibold transition ${
+                actionType === "APPROVE"
+                  ? "bg-green-600 hover:bg-green-700"
+                  : "bg-red-600 hover:bg-red-700"
+              } disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1`}
+            >
+              {actionLoading
+                ? "Processing..."
+                : actionType === "APPROVE"
+                  ? "Confirm Approve"
+                  : "Confirm Reject"}
+            </button>
+          </div>
+        </div>
+      </Modal>
       {attachmentModal && (
         <Modal
           isOpen={attachmentModal}

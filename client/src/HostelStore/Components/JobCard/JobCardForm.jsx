@@ -810,7 +810,7 @@ const JobCardForm = ({
 
   const handleConfirmAction = async () => {
     if (actionType === "REJECT" && !approvalRemarks.trim()) {
-      toast.warning("Remarks required for sending back!");
+      toast.warning("Remarks required for rejection!");
       return;
     }
     setActionLoading(true);
@@ -828,7 +828,7 @@ const JobCardForm = ({
           result.message ||
             (actionType === "APPROVE"
               ? "Job Card Approved!"
-              : "Sent Back for Review!"),
+              : "Rejected!"),
         );
         setApprovalModal(false);
         onClose();
@@ -2434,7 +2434,7 @@ const JobCardForm = ({
             <button
               onClick={() => handleApprovalAction("REJECT")}
               disabled={readOnly}
-              title="Send Back for Review"
+              title="Reject"
               className="bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700 flex items-center text-xs"
             >
               <MdKeyboardDoubleArrowLeft className="w-4 h-4" />
@@ -2607,7 +2607,7 @@ const JobCardForm = ({
           >
             {actionType === "APPROVE"
               ? "✅ Approve Job Card"
-              : "↩️ Send Back for Review"}
+              : "✕ Reject"}
           </h2>
           <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs space-y-1.5">
             <div className="flex justify-between items-center">
@@ -2646,7 +2646,7 @@ const JobCardForm = ({
               placeholder={
                 actionType === "APPROVE"
                   ? "Optional remarks..."
-                  : "Reason for sending back (required)..."
+                  : "Reason for rejection (required)..."
               }
               value={approvalRemarks}
               onChange={(e) => setApprovalRemarks(e.target.value)}
@@ -2691,7 +2691,7 @@ const JobCardForm = ({
               ) : actionType === "APPROVE" ? (
                 "Confirm Approve"
               ) : (
-                "Send Back"
+                "Confirm Reject"
               )}
             </button>
           </div>

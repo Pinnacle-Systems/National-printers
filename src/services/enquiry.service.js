@@ -10,6 +10,16 @@ import { getFinYearStartTimeEndTime } from "../utils/finYearHelper.js";
 import { getTableRecordWithId } from "../utils/helperQueries.js";
 import fs from "fs";
 import path from "path";
+import {
+  getModuleApprovalSetup,
+  getApprovalStatus,
+  getApprovalLog,
+  evaluateConfigs,
+  buildIncludeForModule,
+  createApprovalLog,
+} from "../utils/approvalHelper.js";
+
+const REFERENCE_PAGE = "ENQUIRY";
 
 async function getNextDocId(
   branchId,
@@ -180,6 +190,12 @@ async function get(req) {
           name: true,
         },
       },
+      sendLayoutBy: {
+        select: {
+          id: true,
+          username: true,
+        },
+      },
       orderEntries: {
         select: {
           id: true,
@@ -218,12 +234,100 @@ async function get(req) {
   }
 
   const totalCount = data.length;
-  let resolvedData = data.map((enquiry) => ({
-    ...enquiry,
-    orderDocId: enquiry.orderEntries?.[0]?.docId || null,
-    orderDocDate: enquiry.orderEntries?.[0]?.docDate || null,
-    childRecord: enquiry._count.orderEntries,
-  }));
+
+  const { module, hasApproval } = await getModuleApprovalSetup(
+    REFERENCE_PAGE,
+    branchId,
+  );
+  const enquiryIds = data.map((e) => e.id);
+  const approvalLogs = await prisma.approvalLog.findMany({
+    where: { referencePage: REFERENCE_PAGE, referenceId: { in: enquiryIds } },
+    select: {
+      id: true,
+      referenceId: true,
+      status: true,
+      remarks: true,
+      currentLevel: true,
+      createdAt: true,
+      approvedAt: true,
+      rejectedAt: true,
+      ApprovedBy: { select: { id: true, username: true } },
+      RejectedBy: { select: { id: true, username: true } },
+      LevelLogs: {
+        select: {
+          action: true,
+          levelNo: true,
+          userId: true,
+          createdAt: true,
+          User: { select: { id: true, username: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+
+  const approvalLogMap = approvalLogs.reduce((acc, log) => {
+    acc[log.referenceId] = log;
+    return acc;
+  }, {});
+
+  const activeConfigs =
+    hasApproval && module
+      ? await prisma.approvalConfig.findMany({
+          where: {
+            moduleId: module.id,
+            branchId: branchId ? parseInt(branchId) : undefined,
+            active: true,
+          },
+          include: {
+            ConfigConditions: {
+              include: { Field: true, Operator: true, CompareField: true },
+            },
+            approvalLevels: {
+              include: { LevelUsers: true },
+              orderBy: { levelNo: "asc" },
+            },
+          },
+        })
+      : [];
+
+  let resolvedData = data.map((enquiry) => {
+    const log = approvalLogMap[enquiry.id] ?? null;
+
+    let shouldTrigger = false;
+    if (
+      !log &&
+      enquiry.sendLayoutApproval &&
+      hasApproval &&
+      activeConfigs.length > 0
+    ) {
+      shouldTrigger = evaluateConfigs(activeConfigs, enquiry);
+    }
+
+    const approvalStatus = !enquiry.sendLayoutApproval
+      ? {
+          status: "NOT_SENT",
+          label: "Layout Not Sent",
+          color: "gray",
+          currentLevel: null,
+          levelLogs: [],
+        }
+      : {
+          ...getApprovalStatus(log, !!log || shouldTrigger),
+          approvedBy: log?.ApprovedBy?.username || null,
+          approvedAt: log?.approvedAt || null,
+          rejectedBy: log?.RejectedBy?.username || null,
+          rejectedAt: log?.rejectedAt || null,
+        };
+
+    return {
+      ...enquiry,
+      orderDocId: enquiry.orderEntries?.[0]?.docId || null,
+      orderDocDate: enquiry.orderEntries?.[0]?.docDate || null,
+      childRecord: enquiry._count.orderEntries,
+      approvalStatus,
+    };
+  });
 
   if (pagination) {
     resolvedData = resolvedData.slice(
@@ -268,6 +372,12 @@ async function getOne(id) {
           contactNumber: true,
         },
       },
+      sendLayoutBy: {
+        select: {
+          id: true,
+          username: true,
+        },
+      },
       _count: {
         select: {
           orderEntries: true,
@@ -276,11 +386,22 @@ async function getOne(id) {
     },
   });
   if (!data) return NoRecordFound("Enquiry");
+  const log = await getApprovalLog(id, REFERENCE_PAGE);
+  const approvalStatus = !data.sendLayoutApproval
+    ? {
+        status: "NOT_SENT",
+        label: "Layout Not Sent",
+        color: "gray",
+        currentLevel: null,
+        levelLogs: [],
+      }
+    : getApprovalStatus(log, !!log);
   return {
     statusCode: 0,
     data: {
       ...data,
       childRecord: data._count.orderEntries,
+      approvalStatus,
     },
   };
 }
@@ -521,6 +642,10 @@ async function update(id, body, files) {
 }
 
 async function remove(id) {
+  const enquiryId = parseInt(id);
+  await prisma.approvalLog.deleteMany({
+    where: { referencePage: REFERENCE_PAGE, referenceId: enquiryId },
+  });
   const dataFound = await prisma.enquiry.findUnique({
     where: { id: parseInt(id) },
     include: {
@@ -558,6 +683,23 @@ async function getOrderEnquiryList(req) {
   const parsedFinYearId =
     finYearId && !isNaN(parseInt(finYearId)) ? parseInt(finYearId) : undefined;
 
+  const { hasApproval } = await getModuleApprovalSetup(
+    REFERENCE_PAGE,
+    parsedBranchId,
+  );
+
+  let approvedEnquiryIds = null;
+  if (hasApproval) {
+    const approvedLogs = await prisma.approvalLog.findMany({
+      where: {
+        referencePage: REFERENCE_PAGE,
+        status: "APPROVED",
+      },
+      select: { referenceId: true },
+    });
+    approvedEnquiryIds = approvedLogs.map((log) => log.referenceId);
+  }
+
   const data = await prisma.enquiry.findMany({
     where: {
       branchId: parsedBranchId,
@@ -566,6 +708,7 @@ async function getOrderEnquiryList(req) {
       orderEntries: {
         none: {},
       },
+      ...(hasApproval ? { id: { in: approvedEnquiryIds } } : {}),
     },
     select: {
       id: true,
@@ -721,6 +864,58 @@ async function importEnquiries(body) {
   };
 }
 
+async function sendLayout(id, body) {
+  const { userId } = body || {};
+  const enquiryId = parseInt(id);
+
+  const existing = await prisma.enquiry.findUnique({
+    where: { id: enquiryId },
+  });
+  if (!existing) return NoRecordFound("Enquiry");
+
+  const { module, hasApproval } = await getModuleApprovalSetup(
+    REFERENCE_PAGE,
+    existing.branchId,
+  );
+
+  let data;
+  await prisma.$transaction(async (tx) => {
+    data = await tx.enquiry.update({
+      where: { id: enquiryId },
+      data: {
+        sendLayoutApproval: true,
+        sendLayoutById: userId ? parseInt(userId) : null,
+        sendLayoutAt: new Date(),
+      },
+    });
+
+    await tx.approvalLog.deleteMany({
+      where: { referencePage: REFERENCE_PAGE, referenceId: enquiryId },
+    });
+
+    if (hasApproval && module) {
+      const includeClause = await buildIncludeForModule(module.id);
+      const fullRecord = await tx.enquiry.findUnique({
+        where: { id: data.id },
+        include: includeClause,
+      });
+
+      await createApprovalLog(
+        tx,
+        existing.branchId,
+        module.id,
+        data.id,
+        REFERENCE_PAGE,
+        fullRecord,
+        data.docId,
+        userId,
+      );
+    }
+  });
+
+  return { statusCode: 0, data };
+}
+
 export {
   get,
   getOne,
@@ -729,4 +924,5 @@ export {
   remove,
   getOrderEnquiryList,
   importEnquiries,
+  sendLayout,
 };
