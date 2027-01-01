@@ -13,6 +13,7 @@ import EnquiryImportModal, {
   downloadEnquiryTemplate,
 } from "./EnquiryImportModal.jsx";
 import Swal from "sweetalert2";
+import { useIsApprover } from "../../../CustomHooks/userIsApprover.js";
 import { invalidateItems } from "../../../redux/Dispatch/ItemsInvalidateTags.js";
 
 const index = () => {
@@ -35,6 +36,7 @@ const index = () => {
   };
 
   const { data: userData } = useGetUserByIdQuery(userId);
+  const { canApprove } = useIsApprover("ENQUIRY", userData?.data?.id);
 
   const handleView = (enquiryId) => {
     setId(enquiryId);
@@ -147,6 +149,7 @@ const index = () => {
             onDelete={handleDelete}
             itemsPerPage={10}
             userData={userData?.data}
+            canApprove={canApprove}
           />
         </div>
       </div>
@@ -166,6 +169,7 @@ const index = () => {
             customerList={customerList}
             userData={userData?.data}
             branchData={branchData}
+            canApprove={canApprove}
           />
         </div>
       )}

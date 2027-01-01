@@ -184,7 +184,7 @@ const JobCardReport = ({
 
   const handleConfirmAction = async () => {
     if (actionType === "REJECT" && !remarks.trim()) {
-      toast.warning("Remarks required for sending back!");
+      toast.warning("Remarks required for rejection!");
       return;
     }
 
@@ -205,7 +205,7 @@ const JobCardReport = ({
             ? result?.message
             : actionType === "APPROVE"
               ? "Job Card Approved!"
-              : "Job Card Sent Back for Review!",
+              : "Job Card Rejected!",
         );
         dispatch(JobCardApi.util.invalidateTags(["jobCard"]));
         setApprovalModal(false);
@@ -237,7 +237,7 @@ const JobCardReport = ({
           >
             {actionType === "APPROVE"
               ? "✅ Approve Job Card"
-              : "↩️ Send Back for Review"}
+              : "✕ Reject"}
           </h2>
 
           {/* PO Info Card */}
@@ -275,7 +275,7 @@ const JobCardReport = ({
               placeholder={
                 actionType === "APPROVE"
                   ? "Optional remarks..."
-                  : "Reason for sending back (required)..."
+                  : "Reason for rejection (required)..."
               }
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
@@ -338,7 +338,7 @@ const JobCardReport = ({
               ) : actionType === "APPROVE" ? (
                 " Confirm Approve"
               ) : (
-                " Send Back"
+                "Confirm Reject"
               )}
             </button>
           </div>
@@ -503,11 +503,11 @@ const JobCardReport = ({
                           {canApprove && (
                             <td className="px-2 py-1">
                               <div className="flex items-center justify-center gap-1.5">
-                                {/* ↩️ Send Back — show when PENDING or APPROVED */}
+                                {/* ✕ Reject — show when PENDING */}
                                 {["PENDING"].includes(
                                   dataObj?.approvalStatus?.status,
                                 ) && (
-                                  <Tooltip title="Send Back for Review" arrow>
+                                  <Tooltip title="Reject" arrow>
                                     <button
                                       onClick={() =>
                                         handleApprovalAction(dataObj, "REJECT")

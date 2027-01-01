@@ -230,6 +230,7 @@ model User {
   salesUpdatedBy                 SalesDelivery[]        @relation(name: "salesUpdatedBy")
   enquiriesCreatedBy             Enquiry[]              @relation(name: "createdBy")
   enquiriesUpdatedBy             Enquiry[]              @relation(name: "updatedBy")
+  enquiriesSendLayout            Enquiry[]              @relation(name: "sendLayoutBy")
 }
 
 model Employee {
@@ -1894,27 +1895,31 @@ model ApprovalLevelLog {
 }
 
 model Enquiry {
-  id           Int            @id @default(autoincrement())
-  docId        String         @unique
-  docDate      DateTime?
-  userDate     DateTime?
-  deliveryDate DateTime?
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  createdBy    User?          @relation("createdBy", fields: [createdById], references: [id])
-  createdById  Int?
-  updatedBy    User?          @relation("updatedBy", fields: [updatedById], references: [id])
-  updatedById  Int?
-  Branch       Branch?        @relation(fields: [branchId], references: [id])
-  branchId     Int?
-  customer     Party?         @relation(fields: [customerId], references: [id])
-  customerId   Int?
-  finYearId    Int?
-  FinYear      FinYear?       @relation(fields: [finYearId], references: [id])
-  remarks      String?
-  attachments  attachments[]
-  enquiryItems EnquiryItems[]
-  orderEntries OrderEntry[]
+  id                 Int            @id @default(autoincrement())
+  docId              String         @unique
+  docDate            DateTime?
+  userDate           DateTime?
+  deliveryDate       DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  createdBy          User?          @relation("createdBy", fields: [createdById], references: [id])
+  createdById        Int?
+  updatedBy          User?          @relation("updatedBy", fields: [updatedById], references: [id])
+  updatedById        Int?
+  Branch             Branch?        @relation(fields: [branchId], references: [id])
+  branchId           Int?
+  customer           Party?         @relation(fields: [customerId], references: [id])
+  customerId         Int?
+  finYearId          Int?
+  FinYear            FinYear?       @relation(fields: [finYearId], references: [id])
+  remarks            String?
+  sendLayoutApproval Boolean        @default(false)
+  sendLayoutBy       User?          @relation("sendLayoutBy", fields: [sendLayoutById], references: [id])
+  sendLayoutById     Int?
+  sendLayoutAt       DateTime?
+  attachments        attachments[]
+  enquiryItems       EnquiryItems[]
+  orderEntries       OrderEntry[]
 }
 
 model EnquiryItems {

@@ -454,7 +454,7 @@ const PurchaseOrderForm = ({
 
   const handleConfirmAction = async () => {
     if (actionType === "REJECT" && !approvalRemarks.trim()) {
-      toast.warning("Remarks required for sending back!");
+      toast.warning("Remarks required for rejection!");
       return;
     }
     setActionLoading(true);
@@ -473,7 +473,7 @@ const PurchaseOrderForm = ({
           result.message ||
             (actionType === "APPROVE"
               ? "Purchase Order Approved!"
-              : "Sent Back for Review!"),
+              : "Rejected!"),
         );
         setApprovalModal(false);
         invalidatePurchaseModule();
@@ -826,7 +826,7 @@ const PurchaseOrderForm = ({
           {
             key: "send-back",
             icon: <MdKeyboardDoubleArrowLeft className="h-4 w-4" />,
-            hoverLabel: "Send Back for Review",
+            hoverLabel: "Reject",
             iconOnly: true,
             onClick: () => handleApprovalAction("REJECT"),
             onKeyDown: (e) => {
@@ -1554,7 +1554,7 @@ const PurchaseOrderForm = ({
                 className="bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700 flex items-center text-xs font-medium"
               >
                 <MdKeyboardDoubleArrowLeft className="w-3.5 h-3.5 mr-2" />
-                Send Back for Review
+                Reject
               </button>
               
               <button
@@ -1797,7 +1797,7 @@ const PurchaseOrderForm = ({
           >
             {actionType === "APPROVE"
               ? "✅ Approve Purchase Order"
-              : "↩️ Send Back for Review"}
+              : "✕ Reject"}
           </h2>
 
           <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs space-y-1.5">
@@ -1846,7 +1846,7 @@ const PurchaseOrderForm = ({
               placeholder={
                 actionType === "APPROVE"
                   ? "Optional remarks..."
-                  : "Reason for sending back (required)..."
+                  : "Reason for rejection (required)..."
               }
               value={approvalRemarks}
               onChange={(e) => setApprovalRemarks(e.target.value)}
@@ -1908,7 +1908,7 @@ const PurchaseOrderForm = ({
               ) : actionType === "APPROVE" ? (
                 "Confirm Approve"
               ) : (
-                "Send Back"
+                "Confirm Reject"
               )}
             </button>
           </div>

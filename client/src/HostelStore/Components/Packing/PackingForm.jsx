@@ -758,7 +758,7 @@ const PackingForm = ({
 
   const handleConfirmAction = async () => {
     if (actionType === "REJECT" && !approvalRemarks.trim()) {
-      toast.warning("Remarks required for sending back!");
+      toast.warning("Remarks required for rejection!");
       return;
     }
     setActionLoading(true);
@@ -777,7 +777,7 @@ const PackingForm = ({
           result.message ||
             (actionType === "APPROVE"
               ? "Order Entry Approved!"
-              : "Sent Back for Review!"),
+              : "Rejected!"),
         );
         setApprovalModal(false);
         // dispatchInvalidate();
@@ -914,7 +914,7 @@ const PackingForm = ({
           >
             {actionType === "APPROVE"
               ? "✅ Approve Order Entry"
-              : "↩️ Send Back for Review"}
+              : "✕ Reject"}
           </h2>
 
           <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs space-y-1.5">
@@ -963,7 +963,7 @@ const PackingForm = ({
               placeholder={
                 actionType === "APPROVE"
                   ? "Optional remarks..."
-                  : "Reason for sending back (required)..."
+                  : "Reason for rejection (required)..."
               }
               value={approvalRemarks}
               onChange={(e) => setApprovalRemarks(e.target.value)}
@@ -1025,7 +1025,7 @@ const PackingForm = ({
               ) : actionType === "APPROVE" ? (
                 "Confirm Approve"
               ) : (
-                "Send Back"
+                "Confirm Reject"
               )}
             </button>
           </div>
@@ -1538,7 +1538,7 @@ const PackingForm = ({
                         handleApprovalAction("REJECT");
                       }
                     }}
-                    title="Send Back for Review"
+                    title="Reject"
                     className="bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700 flex items-center text-xs"
                   >
                     <MdKeyboardDoubleArrowLeft className="w-4 h-4" />

@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
+import XLSXStyle from "xlsx-js-style";
 import moment from "moment";
 import Swal from "sweetalert2";
 import {
@@ -33,13 +34,62 @@ export function downloadEnquiryTemplate() {
     ["ENQ-002", "2026-12-30", "Another Customer", "Sample Item 3"],
   ];
 
-  const dataSheet = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, ...sampleRows]);
+  const thinBorder = {
+    top: { style: "thin", color: { rgb: "CBD5E1" } },
+    bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+    left: { style: "thin", color: { rgb: "CBD5E1" } },
+    right: { style: "thin", color: { rgb: "CBD5E1" } },
+  };
+
+  const headerStyle = {
+    font: { bold: true, color: { rgb: "FFFFFF" }, sz: 11 },
+    fill: { fgColor: { rgb: "1D4ED8" } },
+    alignment: { horizontal: "center", vertical: "center" },
+    border: thinBorder,
+  };
+
+  const applySheetStyles = (sheet, rowCount, colCount, { wrapAll = false } = {}) => {
+    for (let r = 0; r < rowCount; r++) {
+      for (let c = 0; c < colCount; c++) {
+        const addr = XLSXStyle.utils.encode_cell({ r, c });
+        if (!sheet[addr]) continue;
+        if (r === 0) {
+          sheet[addr].s = headerStyle;
+        } else {
+          sheet[addr].s = {
+            font: { color: { rgb: "1E293B" }, sz: 10 },
+            fill: { fgColor: { rgb: r % 2 === 1 ? "FFFFFF" : "EFF6FF" } },
+            alignment: {
+              horizontal: c === 1 && wrapAll ? "center" : "left",
+              vertical: "center",
+              wrapText: wrapAll,
+            },
+            border: thinBorder,
+          };
+        }
+      }
+    }
+  };
+
+  const dataRows = [TEMPLATE_HEADERS, ...sampleRows];
+  const dataSheet = XLSXStyle.utils.aoa_to_sheet(dataRows);
+  applySheetStyles(dataSheet, dataRows.length, TEMPLATE_HEADERS.length);
   dataSheet["!cols"] = [
     { wch: 16 },
     { wch: 16 },
     { wch: 30 },
     { wch: 32 },
   ];
+  dataSheet["!rows"] = [
+    { hpt: 24 },
+    ...sampleRows.map(() => ({ hpt: 20 })),
+  ];
+  dataSheet["!freeze"] = {
+    xSplit: 0,
+    ySplit: 1,
+    topLeftCell: "A2",
+    activePane: "bottomLeft",
+  };
 
   const instructionsRows = [
     ["Column", "Required", "Instructions"],
@@ -69,13 +119,20 @@ export function downloadEnquiryTemplate() {
       "Every import creates new Enquiry records (no duplicate enquiry check).",
     ],
   ];
-  const instructionsSheet = XLSX.utils.aoa_to_sheet(instructionsRows);
+  const instructionsSheet = XLSXStyle.utils.aoa_to_sheet(instructionsRows);
+  applySheetStyles(instructionsSheet, instructionsRows.length, 3, {
+    wrapAll: true,
+  });
   instructionsSheet["!cols"] = [{ wch: 18 }, { wch: 12 }, { wch: 80 }];
+  instructionsSheet["!rows"] = [
+    { hpt: 24 },
+    ...instructionsRows.slice(1).map(() => ({ hpt: 28 })),
+  ];
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, dataSheet, "Enquiry Import");
-  XLSX.utils.book_append_sheet(wb, instructionsSheet, "Instructions");
-  XLSX.writeFile(wb, "Enquiry_Import_Template.xlsx");
+  const wb = XLSXStyle.utils.book_new();
+  XLSXStyle.utils.book_append_sheet(wb, dataSheet, "Enquiry Import");
+  XLSXStyle.utils.book_append_sheet(wb, instructionsSheet, "Instructions");
+  XLSXStyle.writeFile(wb, "Enquiry_Import_Template.xlsx");
 }
 
 function normalizeKey(value) {
@@ -117,11 +174,15 @@ function parseExcelDate(raw) {
   return m.isValid() ? m.format("YYYY-MM-DD") : "";
 }
 
-function getCellValue(row, expectedHeader) {
-  const target = normalizeKey(expectedHeader);
-  for (const key of Object.keys(row || {})) {
-    if (normalizeKey(key) === target) {
-      return row[key];
+function getCellValue(row, expectedHeaders) {
+  const targets = (
+    Array.isArray(expectedHeaders) ? expectedHeaders : [expectedHeaders]
+  ).map(normalizeKey);
+  for (const target of targets) {
+    for (const key of Object.keys(row || {})) {
+      if (normalizeKey(key) === target) {
+        return row[key];
+      }
     }
   }
   return "";
@@ -229,14 +290,20 @@ const EnquiryImportModal = ({
       rawRows.forEach((row, index) => {
         const excelRowNo = index + 2;
         const dummyEnquiryNo = String(
-          getCellValue(row, "Enquiry No") ?? "",
+          getCellValue(row, ["Enquiry No", "Order ID"]) ?? "",
         ).trim();
-        const rawDate = getCellValue(row, "Enquiry Date");
+        const rawDate = getCellValue(row, [
+          "Enquiry Date",
+          "Order Date",
+          "Date",
+        ]);
         const parsedDate = parseExcelDate(rawDate);
         const customerName = String(
-          getCellValue(row, "Customer Name") ?? "",
+          getCellValue(row, ["Customer Name"]) ?? "",
         ).trim();
-        const itemName = String(getCellValue(row, "Item Name") ?? "").trim();
+        const itemName = String(
+          getCellValue(row, ["Item Name", "Product Name"]) ?? "",
+        ).trim();
 
         if (!dummyEnquiryNo && !customerName && !itemName) {
           return;

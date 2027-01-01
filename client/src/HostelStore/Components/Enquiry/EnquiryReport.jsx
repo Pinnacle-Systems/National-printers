@@ -4,7 +4,25 @@ import { getDateFromDateTimeToDisplay } from "../../../Utils/helper";
 import secureLocalStorage from "react-secure-storage";
 import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import { Tooltip } from "@mui/material";
-import { useGetEnquiryQuery } from "../../../redux/uniformService/EnquiryService";
+import { useDispatch } from "react-redux";
+import EnquiryApi, {
+  useGetEnquiryQuery,
+  useSendLayoutApprovalMutation,
+} from "../../../redux/uniformService/EnquiryService";
+import { useAddApprovalStausMutation } from "../../../redux/uniformService/PoServices";
+import { ApprovalBadge } from "../../../Utils/ApprovalHelper";
+import Modal from "../../../UiComponents/Modal";
+import { FiCheck, FiEye, FiSend, FiX } from "react-icons/fi";
+import Swal from "sweetalert2";
+import moment from "moment";
+
+const getDaysTaken = (startDate, endDate) => {
+  if (!startDate || !endDate) return "-";
+  const start = moment(startDate).startOf("day");
+  const end = moment(endDate).startOf("day");
+  const diffDays = Math.max(0, end.diff(start, "days"));
+  return diffDays === 1 ? "1 Day" : `${diffDays} Days`;
+};
 
 const EnquiryReport = ({
   onClick,
@@ -13,6 +31,8 @@ const EnquiryReport = ({
   onEdit,
   onDelete,
   rowActions = true,
+  userData,
+  canApprove,
 }) => {
   const branchId = secureLocalStorage.getItem(
     sessionStorage.getItem("sessionId") + "currentBranchId",
@@ -27,6 +47,17 @@ const EnquiryReport = ({
 
   const [totalCount, setTotalCount] = useState(0);
   const [currentPageNumber, setCurrentPageNumber] = useState(1);
+  const [approvalModal, setApprovalModal] = useState(false);
+  const [selectedEnquiry, setSelectedEnquiry] = useState(null);
+  const [actionType, setActionType] = useState("");
+  const [remarks, setRemarks] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
+  const [layoutInfoModal, setLayoutInfoModal] = useState(false);
+  const [selectedLayoutInfo, setSelectedLayoutInfo] = useState(null);
+
+  const dispatch = useDispatch();
+  const [addApprovalStatus] = useAddApprovalStausMutation();
+  const [sendLayoutApproval] = useSendLayoutApprovalMutation();
 
   const searchFields = {
     serachDocNo,
@@ -160,8 +191,314 @@ const EnquiryReport = ({
     );
   };
 
+  const handleApprovalAction = (enquiry, type) => {
+    setSelectedEnquiry(enquiry);
+    setActionType(type);
+    setRemarks("");
+    setApprovalModal(true);
+  };
+
+  const handleConfirmAction = async () => {
+    if (actionType === "REJECT" && !remarks.trim()) {
+      Swal.fire({
+        icon: "warning",
+        title: "Validation Error",
+        text: "Remarks required for rejection!",
+      });
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      const result = await addApprovalStatus({
+        userId: userData?.id,
+        remarks: remarks || null,
+        actionType,
+        referenceId: selectedEnquiry.id,
+        referencePage: "ENQUIRY",
+        recordData: {},
+      }).unwrap();
+
+      if (result.statusCode === 0) {
+        dispatch(EnquiryApi.util.invalidateTags(["enquiry"]));
+        Swal.fire({
+          icon: "success",
+          title: "Success",
+          text: result.message
+            ? result.message
+            : actionType === "APPROVE"
+              ? "Layout Approved!"
+              : "Layout Rejected!",
+          timer: 2000,
+          showConfirmButton: false,
+        });
+        setApprovalModal(false);
+      } else {
+        Swal.fire({
+          icon: "error",
+          title: "Action Failed",
+          text: result.message || "Action failed",
+        });
+        setApprovalModal(false);
+      }
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err?.data?.message || "Something went wrong!",
+      });
+      setApprovalModal(false);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSendLayout = async (enquiry) => {
+    const confirm = await Swal.fire({
+      icon: "question",
+      title: "Send Layout for Approval?",
+      text: `Send ${enquiry.docId} for Layout Approval?`,
+      showCancelButton: true,
+      confirmButtonText: "Yes, Send Layout",
+      cancelButtonText: "Cancel",
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await sendLayoutApproval({
+        id: enquiry.id,
+        userId: userData?.id,
+      }).unwrap();
+      if (res?.statusCode === 0) {
+        Swal.fire({
+          icon: "success",
+          title: "Layout Sent for Approval",
+          timer: 1500,
+          showConfirmButton: false,
+        });
+      } else {
+        Swal.fire({
+          icon: "error",
+          title: "Failed",
+          text: res?.message || "Could not send layout for approval",
+        });
+      }
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err?.data?.message || "Something went wrong!",
+      });
+    }
+  };
+
   return (
-    <div className="flex flex-col w-full h-[78Vh] overflow-auto">
+    <>
+      <Modal
+        isOpen={approvalModal}
+        onClose={() => setApprovalModal(false)}
+        widthClass="w-[420px]"
+      >
+        <div className="space-y-4">
+          <h2
+            className={`text-base font-semibold ${
+              actionType === "APPROVE" ? "text-green-700" : "text-red-700"
+            }`}
+          >
+            {actionType === "APPROVE" ? "✅ Approve Layout" : "❌ Reject Layout"}
+          </h2>
+
+          <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs space-y-1.5">
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Enquiry No</span>
+              <span className="font-medium text-gray-800">
+                {selectedEnquiry?.docId}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Customer</span>
+              <span className="font-medium text-gray-800">
+                {selectedEnquiry?.customer?.name}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Current Approval</span>
+              <ApprovalBadge approvalStatus={selectedEnquiry?.approvalStatus} />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">
+              Remarks{" "}
+              {actionType === "REJECT" && (
+                <span className="text-red-500">* required</span>
+              )}
+            </label>
+            <textarea
+              rows={3}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-300 resize-none"
+              placeholder={
+                actionType === "APPROVE"
+                  ? "Optional remarks..."
+                  : "Reason for rejection (required)..."
+              }
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              autoFocus
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              onClick={() => setApprovalModal(false)}
+              className="px-4 py-1.5 text-xs rounded text-white hover:bg-red-600 bg-red-500"
+            >
+              Cancel
+            </button>
+            <button
+              disabled={actionLoading}
+              onClick={handleConfirmAction}
+              className={`px-4 py-1.5 text-xs rounded text-white font-semibold transition ${
+                actionType === "APPROVE"
+                  ? "bg-green-600 hover:bg-green-700"
+                  : "bg-red-600 hover:bg-red-700"
+              } disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1`}
+            >
+              {actionLoading
+                ? "Processing..."
+                : actionType === "APPROVE"
+                  ? "Confirm Approve"
+                  : "Confirm Reject"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+      <Modal
+        isOpen={layoutInfoModal}
+        onClose={() => setLayoutInfoModal(false)}
+        widthClass="w-[420px]"
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between border-b pb-2">
+            <h2 className="text-base font-semibold text-slate-800">
+              Layout Approval Details
+            </h2>
+            <ApprovalBadge
+              approvalStatus={selectedLayoutInfo?.approvalStatus}
+            />
+          </div>
+
+          <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2.5 text-xs space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Enquiry No</span>
+              <span className="font-medium text-gray-800">
+                {selectedLayoutInfo?.docId || "-"}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Customer</span>
+              <span className="font-medium text-gray-800">
+                {selectedLayoutInfo?.customer?.name || "-"}
+              </span>
+            </div>
+            <div className="border-t border-gray-200 pt-2 flex justify-between items-center">
+              <span className="text-gray-500">Sent By</span>
+              <span className="font-medium text-gray-800">
+                {selectedLayoutInfo?.sendLayoutBy?.username || "-"}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Sent Date</span>
+              <span className="font-medium text-gray-800">
+                {selectedLayoutInfo?.sendLayoutAt
+                  ? getDateFromDateTimeToDisplay(
+                      selectedLayoutInfo.sendLayoutAt,
+                    )
+                  : "-"}
+              </span>
+            </div>
+
+            {selectedLayoutInfo?.approvalStatus?.status === "APPROVED" && (
+              <>
+                <div className="border-t border-gray-200 pt-2 flex justify-between items-center">
+                  <span className="text-gray-500">Approved By</span>
+                  <span className="font-medium text-green-700">
+                    {selectedLayoutInfo?.approvalStatus?.approvedBy || "-"}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Approved Date</span>
+                  <span className="font-medium text-green-700">
+                    {selectedLayoutInfo?.approvalStatus?.approvedAt
+                      ? getDateFromDateTimeToDisplay(
+                          selectedLayoutInfo.approvalStatus.approvedAt,
+                        )
+                      : "-"}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Days Taken</span>
+                  <span className="font-medium text-green-700">
+                    {getDaysTaken(
+                      selectedLayoutInfo?.sendLayoutAt,
+                      selectedLayoutInfo?.approvalStatus?.approvedAt,
+                    )}
+                  </span>
+                </div>
+              </>
+            )}
+
+            {selectedLayoutInfo?.approvalStatus?.status === "REJECTED" && (
+              <>
+                <div className="border-t border-gray-200 pt-2 flex justify-between items-center">
+                  <span className="text-gray-500">Rejected By</span>
+                  <span className="font-medium text-red-700">
+                    {selectedLayoutInfo?.approvalStatus?.rejectedBy || "-"}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Rejected Date</span>
+                  <span className="font-medium text-red-700">
+                    {selectedLayoutInfo?.approvalStatus?.rejectedAt
+                      ? getDateFromDateTimeToDisplay(
+                          selectedLayoutInfo.approvalStatus.rejectedAt,
+                        )
+                      : "-"}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Days Taken</span>
+                  <span className="font-medium text-red-700">
+                    {getDaysTaken(
+                      selectedLayoutInfo?.sendLayoutAt,
+                      selectedLayoutInfo?.approvalStatus?.rejectedAt,
+                    )}
+                  </span>
+                </div>
+              </>
+            )}
+
+            {selectedLayoutInfo?.approvalStatus?.remarks && (
+              <div className="border-t border-gray-200 pt-2 flex justify-between items-start gap-4">
+                <span className="text-gray-500">Remarks</span>
+                <span className="font-medium text-orange-700 text-right">
+                  {selectedLayoutInfo.approvalStatus.remarks}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              onClick={() => setLayoutInfoModal(false)}
+              className="px-4 py-1.5 text-xs rounded bg-slate-700 text-white hover:bg-slate-800"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </Modal>
+      <div className="flex flex-col w-full h-[78Vh] overflow-auto">
       <div className="h-[100vh] rounded-lg bg-[#F1F1F0] shadow-sm">
         <div className="h-[68vh]">
           <table className="">
@@ -186,7 +523,27 @@ const EnquiryReport = ({
                   <div>Order Date</div>
                 </th>
                 <th
-                  className="w-14 px-3 font-medium text-[13px] text-gray-900 text-center "
+                  className="px-3 w-44 min-w-[176px] font-medium text-[13px] text-gray-900 text-center"
+                  rowSpan={2}
+                >
+                  <div>Layout Status</div>
+                </th>
+                {canApprove && (
+                  <th
+                    className="px-3 w-32 min-w-[128px] font-medium text-[13px] text-gray-900 text-center"
+                    rowSpan={2}
+                  >
+                    <div>Approval Actions</div>
+                  </th>
+                )}
+                <th
+                  className="px-3 w-36 min-w-[144px] font-medium text-[13px] text-gray-900 text-center"
+                  rowSpan={2}
+                >
+                  <div>Remarks</div>
+                </th>
+                <th
+                  className="w-24 min-w-[96px] px-3 font-medium text-[13px] text-gray-900 text-center "
                   rowSpan={2}
                 >
                   <div>Actions</div>
@@ -297,8 +654,103 @@ const EnquiryReport = ({
                           ? getDateFromDateTimeToDisplay(dataObj.orderDocDate)
                           : "-"}
                       </td>
+                      <td className="py-1.5 px-2 w-44 min-w-[176px] text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <div className="w-[110px] flex items-center justify-center">
+                            {(!dataObj.sendLayoutApproval ||
+                              dataObj?.approvalStatus?.status ===
+                                "REJECTED") && (
+                              <Tooltip title="Send Layout" arrow>
+                                <button
+                                  className="w-full text-indigo-600 flex items-center justify-center px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded text-[11px] font-medium gap-1 whitespace-nowrap"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSendLayout(dataObj);
+                                  }}
+                                >
+                                  <FiSend size={12} />
+                                  <span>Send Layout</span>
+                                </button>
+                              </Tooltip>
+                            )}
+                            {dataObj.sendLayoutApproval &&
+                              dataObj?.approvalStatus?.status !==
+                                "REJECTED" && (
+                                <ApprovalBadge
+                                  approvalStatus={dataObj?.approvalStatus}
+                                />
+                              )}
+                          </div>
+                          <div className="w-6 flex items-center justify-center">
+                            {dataObj.sendLayoutApproval ? (
+                              <Tooltip title="View Layout Details" arrow>
+                                <button
+                                  className="w-6 h-6 flex items-center justify-center text-slate-600 hover:text-indigo-700 rounded bg-slate-100 hover:bg-slate-200 transition"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedLayoutInfo(dataObj);
+                                    setLayoutInfoModal(true);
+                                  }}
+                                >
+                                  <FiEye size={13} />
+                                </button>
+                              </Tooltip>
+                            ) : (
+                              <span className="w-6 h-6 inline-block" />
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      {canApprove && (
+                        <td className="px-2 py-1 w-32 min-w-[128px]">
+                          <div className="flex items-center justify-center gap-1.5">
+                            {dataObj.sendLayoutApproval &&
+                              dataObj?.approvalStatus?.status === "PENDING" && (
+                                <>
+                                  <Tooltip title="Approve" arrow>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleApprovalAction(
+                                          dataObj,
+                                          "APPROVE",
+                                        );
+                                      }}
+                                      className="p-1.5 rounded-md bg-green-200 text-green-700 hover:bg-green-300 transition"
+                                    >
+                                      <FiCheck size={16} />
+                                    </button>
+                                  </Tooltip>
+                                  <Tooltip title="Reject" arrow>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleApprovalAction(dataObj, "REJECT");
+                                      }}
+                                      className="p-1.5 rounded-md bg-red-200 text-red-700 hover:bg-red-300 transition"
+                                    >
+                                      <FiX size={16} />
+                                    </button>
+                                  </Tooltip>
+                                </>
+                              )}
+                            {(!dataObj.sendLayoutApproval ||
+                              dataObj?.approvalStatus?.status !==
+                                "PENDING") && (
+                              <span className="text-[10px] text-gray-400 italic">
+                                —
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                      <td className="px-2 py-1 w-36 min-w-[144px]">
+                        <div className="flex items-center justify-center gap-1.5 text-orange-700">
+                          {dataObj?.approvalStatus?.remarks || "-"}
+                        </div>
+                      </td>
                       {rowActions && (
-                        <td className="px-2 py-1">
+                        <td className="px-2 py-1 w-24 min-w-[96px]">
                           <div className="flex items-center justify-center">
                             <div className="flex items-center gap-1 pl-2">
                               {onView && (
@@ -389,6 +841,7 @@ const EnquiryReport = ({
         </div>
       </div>
     </div>
+    </>
   );
 };
 

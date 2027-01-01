@@ -7,6 +7,7 @@ import {
   remove as _remove,
   getOrderEnquiryList as _getOrderEnquiryList,
   importEnquiries as _importEnquiries,
+  sendLayout as _sendLayout,
 } from "../services/enquiry.service.js";
 
 async function get(req, res, next) {
@@ -108,6 +109,15 @@ async function importEnquiries(req, res) {
   }
 }
 
+async function sendLayout(req, res, next) {
+  try {
+    res.json(await _sendLayout(req.params.id, req.body));
+  } catch (err) {
+    console.error(`Error `, err.message);
+    res.json({ statusCode: 1, message: err.message });
+  }
+}
+
 export {
   get,
   getOne,
@@ -116,4 +126,5 @@ export {
   remove,
   getOrderEnquiryList,
   importEnquiries,
+  sendLayout,
 };

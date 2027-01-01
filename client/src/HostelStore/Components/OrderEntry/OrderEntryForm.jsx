@@ -905,7 +905,7 @@ const OrderEntryForm = ({
       Swal.fire({
         icon: "warning",
         title: "Validation Error",
-        text: "Remarks required for sending back!",
+        text: "Remarks required for rejection!",
       });
       return;
     }
@@ -928,7 +928,7 @@ const OrderEntryForm = ({
             result.message ||
             (actionType === "APPROVE"
               ? "Order Entry Approved!"
-              : "Sent Back for Review!"),
+              : "Rejected!"),
           timer: 2000,
           showConfirmButton: false,
         });
@@ -1242,7 +1242,7 @@ const OrderEntryForm = ({
                 className={`bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700 flex items-center text-xs font-medium ${isReadOnly ? "cursor-not-allowed opacity-50" : ""}`}
               >
                 <MdKeyboardDoubleArrowLeft className="w-3.5 h-3.5 mr-2" />
-                Send Back for Review
+                Reject
               </button>
               <button
                 onClick={() => handleApprovalAction("APPROVE")}
@@ -1314,7 +1314,7 @@ const OrderEntryForm = ({
           >
             {actionType === "APPROVE"
               ? "✅ Approve Order Entry"
-              : "↩️ Send Back for Review"}
+              : "✕ Reject"}
           </h2>
 
           <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs space-y-1.5">
@@ -1361,7 +1361,7 @@ const OrderEntryForm = ({
               placeholder={
                 actionType === "APPROVE"
                   ? "Optional remarks..."
-                  : "Reason for sending back (required)..."
+                  : "Reason for rejection (required)..."
               }
               value={approvalRemarks}
               onChange={(e) => setApprovalRemarks(e.target.value)}
@@ -1423,7 +1423,7 @@ const OrderEntryForm = ({
               ) : actionType === "APPROVE" ? (
                 "Confirm Approve"
               ) : (
-                "Send Back"
+                "Confirm Reject"
               )}
             </button>
           </div>

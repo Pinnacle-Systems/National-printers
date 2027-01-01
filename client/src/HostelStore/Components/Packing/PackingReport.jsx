@@ -194,7 +194,7 @@ const PackingReport = ({
 
     const handleConfirmAction = async () => {
         if (actionType === "REJECT" && !remarks.trim()) {
-            toast.warning("Remarks required for sending back!");
+            toast.warning("Remarks required for rejection!");
             return;
         }
 
@@ -215,7 +215,7 @@ const PackingReport = ({
                         ? result?.message
                         : actionType === "APPROVE"
                             ? "Order Entry Approved!"
-                            : "Order Entry Sent Back for Review!",
+                            : "Packing Rejected!",
                 );
                 setApprovalModal(false);
             } else {
@@ -245,7 +245,7 @@ const PackingReport = ({
                     >
                         {actionType === "APPROVE"
                             ? "✅ Approve Order Entry"
-                            : "↩️ Send Back for Review"}
+                            : "✕ Reject"}
                     </h2>
 
                     {/* PO Info Card */}
@@ -283,7 +283,7 @@ const PackingReport = ({
                             placeholder={
                                 actionType === "APPROVE"
                                     ? "Optional remarks..."
-                                    : "Reason for sending back (required)..."
+                                    : "Reason for rejection (required)..."
                             }
                             value={remarks}
                             onChange={(e) => setRemarks(e.target.value)}
@@ -345,7 +345,7 @@ const PackingReport = ({
                             ) : actionType === "APPROVE" ? (
                                 " Confirm Approve"
                             ) : (
-                                " Send Back"
+                                "Confirm Reject"
                             )}
                         </button>
                     </div>
@@ -511,11 +511,11 @@ const PackingReport = ({
                                                             canApprove && (
                                                                 <td className="px-2 py-1">
                                                                     <div className="flex items-center justify-center gap-1.5">
-                                                                        {/* ↩️ Send Back — show when PENDING or APPROVED */}
+                                                                        {/* ✕ Reject — show when PENDING */}
                                                                         {["PENDING"].includes(
                                                                             dataObj?.approvalStatus?.status,
                                                                         ) && (
-                                                                                <Tooltip title="Send Back for Review" arrow>
+                                                                                <Tooltip title="Reject" arrow>
                                                                                     <button
                                                                                         onClick={() =>
                                                                                             handleApprovalAction(dataObj, "REJECT")

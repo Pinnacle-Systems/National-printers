@@ -91,6 +91,14 @@ const EnquiryApi = createApi({
       }),
       invalidatesTags: ["enquiry"],
     }),
+    sendLayoutApproval: builder.mutation({
+      query: ({ id, userId }) => ({
+        url: `${ENQUIRY_API}/sendLayout/${id}`,
+        method: "PUT",
+        body: { userId },
+      }),
+      invalidatesTags: ["enquiry"],
+    }),
   }),
 });
 
@@ -103,6 +111,7 @@ export const {
   useUpdateEnquiryMutation,
   useDeleteEnquiryMutation,
   useImportEnquiriesMutation,
+  useSendLayoutApprovalMutation,
 } = EnquiryApi;
 
 export default EnquiryApi;

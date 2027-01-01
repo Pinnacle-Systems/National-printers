@@ -201,7 +201,7 @@ const OrderEntryReport = ({
       Swal.fire({
         icon: "warning",
         title: "Validation Error",
-        text: "Remarks required for sending back!",
+        text: "Remarks required for rejection!",
       });
       return;
     }
@@ -225,7 +225,7 @@ const OrderEntryReport = ({
             ? result?.message
             : actionType === "APPROVE"
               ? "Order Entry Approved!"
-              : "Order Entry Sent Back for Review!",
+              : "Order Entry Rejected!",
           timer: 2000,
           showConfirmButton: false,
         });
@@ -266,7 +266,7 @@ const OrderEntryReport = ({
           >
             {actionType === "APPROVE"
               ? "✅ Approve Order Entry"
-              : "↩️ Send Back for Review"}
+              : "✕ Reject"}
           </h2>
 
           {/* PO Info Card */}
@@ -306,7 +306,7 @@ const OrderEntryReport = ({
               placeholder={
                 actionType === "APPROVE"
                   ? "Optional remarks..."
-                  : "Reason for sending back (required)..."
+                  : "Reason for rejection (required)..."
               }
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
@@ -369,7 +369,7 @@ const OrderEntryReport = ({
               ) : actionType === "APPROVE" ? (
                 " Confirm Approve"
               ) : (
-                " Send Back"
+                "Confirm Reject"
               )}
             </button>
           </div>
@@ -599,7 +599,7 @@ const OrderEntryReport = ({
                                   {["PENDING"].includes(
                                     dataObj?.approvalStatus?.status,
                                   ) && (
-                                    <Tooltip title="Send Back for Review" arrow>
+                                    <Tooltip title="Reject" arrow>
                                       <button
                                         onClick={() =>
                                           handleApprovalAction(
