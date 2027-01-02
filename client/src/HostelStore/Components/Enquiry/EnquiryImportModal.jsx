@@ -15,7 +15,9 @@ import {
 } from "lucide-react";
 import Modal from "../../../UiComponents/Modal";
 import { PartyMaster, StyleItemMaster } from "..";
+import { BuyerMaster } from "../../../Basic/components";
 import { useImportEnquiriesMutation } from "../../../redux/uniformService/EnquiryService";
+import { useGetBuyerQuery } from "../../../redux/services/BuyerMasterService";
 import { invalidateItems } from "../../../redux/Dispatch/ItemsInvalidateTags";
 import useInvalidateTags from "../../../CustomHooks/useInvalidateTags";
 import { getCommonParams } from "../../../Utils/helper";
@@ -24,14 +26,15 @@ const TEMPLATE_HEADERS = [
   "Enquiry No",
   "Enquiry Date",
   "Customer Name",
+  "Buyer Name",
   "Item Name",
 ];
 
 export function downloadEnquiryTemplate() {
   const sampleRows = [
-    ["ENQ-001", "2026-12-31", "Sample Customer", "Sample Item 1"],
-    ["ENQ-001", "2026-12-31", "Sample Customer", "Sample Item 2"],
-    ["ENQ-002", "2026-12-30", "Another Customer", "Sample Item 3"],
+    ["ENQ-001", "2026-12-31", "Sample Customer", "Sample Buyer", "Sample Item 1"],
+    ["ENQ-001", "2026-12-31", "Sample Customer", "Sample Buyer", "Sample Item 2"],
+    ["ENQ-002", "2026-12-30", "Another Customer", "", "Sample Item 3"],
   ];
 
   const thinBorder = {
@@ -78,6 +81,7 @@ export function downloadEnquiryTemplate() {
     { wch: 16 },
     { wch: 16 },
     { wch: 30 },
+    { wch: 28 },
     { wch: 32 },
   ];
   dataSheet["!rows"] = [
@@ -107,6 +111,11 @@ export function downloadEnquiryTemplate() {
       "Customer Name",
       "Yes",
       "Matched against Party Master (case-insensitive). If missing, you will be prompted to create the Party before importing.",
+    ],
+    [
+      "Buyer Name",
+      "Optional",
+      "Matched against Buyer Master (case-insensitive). If missing, you will be prompted to create the Buyer before importing.",
     ],
     [
       "Item Name",
@@ -194,22 +203,29 @@ const EnquiryImportModal = ({
   customerList,
   styleItemList,
 }) => {
-  const { branchId, finYearId, userId } = getCommonParams();
+  const { branchId, finYearId, userId, companyId } = getCommonParams();
+  const { data: buyerList } = useGetBuyerQuery(
+    { params: { companyId } },
+    { skip: !isOpen },
+  );
   const [importEnquiries] = useImportEnquiriesMutation();
   const [dispatchInvalidate] = useInvalidateTags();
   const fileInputRef = useRef(null);
 
-  // step: "upload" | "preview" | "createParty" | "createItem" | "importing" | "result"
+  // step: "upload" | "preview" | "createParty" | "createBuyer" | "createItem" | "importing" | "result"
   const [step, setStep] = useState("upload");
   const [fileName, setFileName] = useState("");
   const [groups, setGroups] = useState([]);
   const [rowErrors, setRowErrors] = useState([]);
 
   const [resolvedPartyIds, setResolvedPartyIds] = useState({});
+  const [resolvedBuyerIds, setResolvedBuyerIds] = useState({});
   const [resolvedItemIds, setResolvedItemIds] = useState({});
   const [missingParties, setMissingParties] = useState([]);
+  const [missingBuyers, setMissingBuyers] = useState([]);
   const [missingItems, setMissingItems] = useState([]);
   const [partyQueueIndex, setPartyQueueIndex] = useState(0);
+  const [buyerQueueIndex, setBuyerQueueIndex] = useState(0);
   const [itemQueueIndex, setItemQueueIndex] = useState(0);
   const [importResult, setImportResult] = useState(null);
   const [importProgress, setImportProgress] = useState({
@@ -231,6 +247,17 @@ const EnquiryImportModal = ({
     return map;
   }, [customerList]);
 
+  const existingBuyerMap = useMemo(() => {
+    const map = {};
+    for (const buyer of buyerList?.data || []) {
+      const key = normalizeKey(buyer?.name);
+      if (key && !map[key]) {
+        map[key] = buyer.id;
+      }
+    }
+    return map;
+  }, [buyerList]);
+
   const existingItemMap = useMemo(() => {
     const map = {};
     for (const item of styleItemList?.data || []) {
@@ -248,10 +275,13 @@ const EnquiryImportModal = ({
     setGroups([]);
     setRowErrors([]);
     setResolvedPartyIds({});
+    setResolvedBuyerIds({});
     setResolvedItemIds({});
     setMissingParties([]);
+    setMissingBuyers([]);
     setMissingItems([]);
     setPartyQueueIndex(0);
+    setBuyerQueueIndex(0);
     setItemQueueIndex(0);
     setImportResult(null);
     setImportProgress({ completed: 0, total: 0 });
@@ -311,6 +341,9 @@ const EnquiryImportModal = ({
         const customerName = String(
           getCellValue(row, ["Customer Name"]) ?? "",
         ).trim();
+        const buyerName = String(
+          getCellValue(row, ["Buyer Name", "Buyer", "Buyer_Name"]) ?? "",
+        ).trim();
         const itemName = String(
           getCellValue(row, ["Item Name", "Product Name"]) ?? "",
         ).trim();
@@ -341,11 +374,17 @@ const EnquiryImportModal = ({
             hasDateConflict: false,
             customerName,
             customerKey: normalizeKey(customerName),
+            buyerName,
+            buyerKey: buyerName ? normalizeKey(buyerName) : "",
             items: [],
             seenItemKeys: new Set(),
           });
         } else {
           const existing = groupMap.get(groupKey);
+          if (!existing.buyerName && buyerName) {
+            existing.buyerName = buyerName;
+            existing.buyerKey = normalizeKey(buyerName);
+          }
           if (!existing.enquiryDate && parsedDate) {
             existing.enquiryDate = parsedDate;
           } else if (
@@ -372,6 +411,8 @@ const EnquiryImportModal = ({
         hasDateConflict: g.hasDateConflict,
         customerName: g.customerName,
         customerKey: g.customerKey,
+        buyerName: g.buyerName,
+        buyerKey: g.buyerKey,
         items: g.items,
       }));
 
@@ -381,15 +422,18 @@ const EnquiryImportModal = ({
           title: "No Valid Enquiries",
           html: errors.length
             ? `<div style="text-align:left;font-size:12px">${errors.slice(0, 10).join("<br/>")}</div>`
-            : "Please ensure the Excel uses the template headers: Enquiry No, Enquiry Date, Customer Name, Item Name.",
+            : "Please ensure the Excel uses the template headers: Enquiry No, Enquiry Date, Customer Name, Buyer Name, Item Name.",
         });
         return;
       }
 
       const initialPartyMap = { ...existingPartyMap };
+      const initialBuyerMap = { ...existingBuyerMap };
       const initialItemMap = { ...existingItemMap };
       const uniqueMissingParties = [];
       const seenMissingParties = new Set();
+      const uniqueMissingBuyers = [];
+      const seenMissingBuyers = new Set();
       const uniqueMissingItems = [];
       const seenMissingItems = new Set();
 
@@ -402,6 +446,17 @@ const EnquiryImportModal = ({
           uniqueMissingParties.push({
             key: group.customerKey,
             name: group.customerName,
+          });
+        }
+        if (
+          group.buyerKey &&
+          !initialBuyerMap[group.buyerKey] &&
+          !seenMissingBuyers.has(group.buyerKey)
+        ) {
+          seenMissingBuyers.add(group.buyerKey);
+          uniqueMissingBuyers.push({
+            key: group.buyerKey,
+            name: group.buyerName,
           });
         }
         group.items.forEach((item) => {
@@ -422,10 +477,13 @@ const EnquiryImportModal = ({
       setGroups(groupedList);
       setRowErrors(errors);
       setResolvedPartyIds(initialPartyMap);
+      setResolvedBuyerIds(initialBuyerMap);
       setResolvedItemIds(initialItemMap);
       setMissingParties(uniqueMissingParties);
+      setMissingBuyers(uniqueMissingBuyers);
       setMissingItems(uniqueMissingItems);
       setPartyQueueIndex(0);
+      setBuyerQueueIndex(0);
       setItemQueueIndex(0);
       setPreviewPage(1);
       setResultPage(1);
@@ -439,13 +497,19 @@ const EnquiryImportModal = ({
     }
   };
 
-  const executeImport = async (finalPartyMap, finalItemMap) => {
+  const executeImport = async (
+    finalPartyMap,
+    finalBuyerMap,
+    finalItemMap,
+  ) => {
     setStep("importing");
     const enquiriesPayload = groups.map((group) => ({
       dummyEnquiryNo: group.dummyEnquiryNo,
       enquiryDate: group.enquiryDate,
       customerName: group.customerName,
       customerId: finalPartyMap[group.customerKey],
+      buyerName: group.buyerName || "",
+      buyerId: group.buyerKey ? finalBuyerMap[group.buyerKey] || null : null,
       items: group.items.map((item) => ({
         itemName: item.itemName,
         styleItemId: finalItemMap[item.itemKey],
@@ -520,12 +584,17 @@ const EnquiryImportModal = ({
       setStep("createParty");
       return;
     }
+    if (missingBuyers.length > 0) {
+      setBuyerQueueIndex(0);
+      setStep("createBuyer");
+      return;
+    }
     if (missingItems.length > 0) {
       setItemQueueIndex(0);
       setStep("createItem");
       return;
     }
-    executeImport(resolvedPartyIds, resolvedItemIds);
+    executeImport(resolvedPartyIds, resolvedBuyerIds, resolvedItemIds);
   };
 
   const handlePartyCreated = (newPartyId) => {
@@ -541,13 +610,42 @@ const EnquiryImportModal = ({
       return;
     }
 
+    if (missingBuyers.length > 0) {
+      setBuyerQueueIndex(0);
+      setStep("createBuyer");
+      return;
+    }
+
     if (missingItems.length > 0) {
       setItemQueueIndex(0);
       setStep("createItem");
       return;
     }
 
-    executeImport(updatedPartyMap, resolvedItemIds);
+    executeImport(updatedPartyMap, resolvedBuyerIds, resolvedItemIds);
+  };
+
+  const handleBuyerCreated = (createdBuyer) => {
+    const newBuyerId = createdBuyer?.id ?? createdBuyer;
+    const currentBuyer = missingBuyers[buyerQueueIndex];
+    const updatedBuyerMap = {
+      ...resolvedBuyerIds,
+      [currentBuyer.key]: newBuyerId,
+    };
+    setResolvedBuyerIds(updatedBuyerMap);
+
+    if (buyerQueueIndex + 1 < missingBuyers.length) {
+      setBuyerQueueIndex((prev) => prev + 1);
+      return;
+    }
+
+    if (missingItems.length > 0) {
+      setItemQueueIndex(0);
+      setStep("createItem");
+      return;
+    }
+
+    executeImport(resolvedPartyIds, updatedBuyerMap, resolvedItemIds);
   };
 
   const handleItemCreated = (newItemId) => {
@@ -563,11 +661,13 @@ const EnquiryImportModal = ({
       return;
     }
 
-    executeImport(resolvedPartyIds, updatedItemMap);
+    executeImport(resolvedPartyIds, resolvedBuyerIds, updatedItemMap);
   };
 
-  const totalMissingCount = missingParties.length + missingItems.length;
+  const totalMissingCount =
+    missingParties.length + missingBuyers.length + missingItems.length;
   const currentParty = missingParties[partyQueueIndex];
+  const currentBuyer = missingBuyers[buyerQueueIndex];
   const currentItem = missingItems[itemQueueIndex];
 
   if (!isOpen) return null;
@@ -605,6 +705,47 @@ const EnquiryImportModal = ({
               key={currentParty.key}
               defaultName={currentParty.name}
               onSuccess={handlePartyCreated}
+              onClose={() => setStep("preview")}
+            />
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (step === "createBuyer" && currentBuyer) {
+    return (
+      <Modal
+        isOpen={true}
+        onClose={() => setStep("preview")}
+        widthClass="w-[64vw] h-[74vh]"
+      >
+        <div className="h-full flex flex-col">
+          <div className="bg-indigo-700 text-white px-4 py-2 flex items-center justify-between text-xs">
+            <div className="font-semibold">
+              Create Missing Buyer ({buyerQueueIndex + 1} of{" "}
+              {missingBuyers.length}):{" "}
+              <span className="underline">{currentBuyer.name}</span>
+              {missingItems.length > 0 && (
+                <span className="ml-2 text-indigo-200">
+                  (Next: {missingItems.length} missing item
+                  {missingItems.length > 1 ? "s" : ""})
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setStep("preview")}
+              className="px-2 py-0.5 rounded border border-white/40 hover:bg-white/10"
+            >
+              Back to Preview
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <BuyerMaster
+              key={currentBuyer.key}
+              defaultName={currentBuyer.name}
+              onSuccess={handleBuyerCreated}
               onClose={() => setStep("preview")}
             />
           </div>
@@ -675,12 +816,13 @@ const EnquiryImportModal = ({
               <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-md p-3">
                 <div className="text-xs text-blue-900">
                   <p className="font-semibold">
-                    Step 1: Download the 4-column Excel template
+                    Step 1: Download the 5-column Excel template
                   </p>
                   <p className="text-blue-700 mt-0.5">
                     Columns: <strong>Enquiry No</strong> (for grouping),{" "}
                     <strong>Enquiry Date</strong>,{" "}
-                    <strong>Customer Name</strong>, <strong>Item Name</strong>.
+                    <strong>Customer Name</strong>, <strong>Buyer Name</strong>{" "}
+                    (optional), <strong>Item Name</strong>.
                   </p>
                 </div>
                 <button
@@ -738,6 +880,16 @@ const EnquiryImportModal = ({
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded font-semibold ${
+                      missingBuyers.length > 0
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-green-100 text-green-800"
+                    }`}
+                  >
+                    {missingBuyers.length} Missing Buyer
+                    {missingBuyers.length === 1 ? "" : "s"}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded font-semibold ${
                       missingItems.length > 0
                         ? "bg-amber-100 text-amber-800"
                         : "bg-green-100 text-green-800"
@@ -773,6 +925,7 @@ const EnquiryImportModal = ({
                       <th className="p-2 border text-left w-28">Enquiry No</th>
                       <th className="p-2 border text-left w-28">Date Used</th>
                       <th className="p-2 border text-left">Customer</th>
+                      <th className="p-2 border text-left">Buyer</th>
                       <th className="p-2 border text-left">Items</th>
                     </tr>
                   </thead>
@@ -788,6 +941,9 @@ const EnquiryImportModal = ({
                         const partyExists = Boolean(
                           resolvedPartyIds[group.customerKey],
                         );
+                        const buyerExists = group.buyerKey
+                          ? Boolean(resolvedBuyerIds[group.buyerKey])
+                          : true;
                         return (
                           <tr
                             key={group.groupKey}
@@ -825,6 +981,24 @@ const EnquiryImportModal = ({
                                 {partyExists ? "Existing" : "New Party"}
                               </span>
                             </div>
+                          </td>
+                          <td className="p-2 border">
+                            {group.buyerName ? (
+                              <div className="flex items-center justify-between gap-2">
+                                <span>{group.buyerName}</span>
+                                <span
+                                  className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                                    buyerExists
+                                      ? "bg-green-100 text-green-700"
+                                      : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {buyerExists ? "Existing" : "New Buyer"}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-gray-400">-</span>
+                            )}
                           </td>
                           <td className="p-2 border">
                             <div className="flex flex-wrap gap-1">

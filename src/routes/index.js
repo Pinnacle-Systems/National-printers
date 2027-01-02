@@ -69,3 +69,5 @@ export { default as machine } from "./machine.route.js";
 export { default as packing } from "./packing.route.js";
 export { default as salesDelivery } from "./salesDelivery.route.js";
 export { default as bank } from "./bank.route.js";
+export { default as buyer } from "./buyer.route.js";
+export { default as currency } from "./currency.route.js";

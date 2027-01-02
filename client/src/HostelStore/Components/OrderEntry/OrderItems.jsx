@@ -106,7 +106,6 @@ const OrderItems = ({
   };
 
   const deleteRow = (index) => {
-    if (isAgainstEnquiry) return;
     setOrderItems((prev) => {
       if (!prev || prev.length <= 8) {
         return (prev || []).map((item, i) =>
@@ -163,7 +162,6 @@ const OrderItems = ({
   };
 
   const handleRightClick = (event, rowIndex) => {
-    if (isAgainstEnquiry) return;
     event.preventDefault();
     setContextMenu({
       mouseX: event.clientX,
@@ -225,7 +223,7 @@ const OrderItems = ({
                 key={index}
                 className={`${index % 2 === 0 ? "bg-white" : "bg-gray-50"} h-7 cursor-pointer hover:bg-indigo-50`}
                 onContextMenu={(e) =>
-                  !readOnly && !isAgainstEnquiry && handleRightClick(e, index)
+                  !readOnly && handleRightClick(e, index)
                 }
               >
                 <td className="text-[11px] text-center border-b border-r border-gray-300">
@@ -559,15 +557,17 @@ const OrderItems = ({
             >
               Delete
             </button>
-            <button
-              className="text-[12px] text-left px-3 py-1.5 hover:bg-gray-100 text-gray-700 font-medium rounded transition-colors"
-              onClick={() => {
-                handleDeleteAllRows();
-                handleCloseContextMenu();
-              }}
-            >
-              Delete All
-            </button>
+            {!isAgainstEnquiry && (
+              <button
+                className="text-[12px] text-left px-3 py-1.5 hover:bg-gray-100 text-gray-700 font-medium rounded transition-colors"
+                onClick={() => {
+                  handleDeleteAllRows();
+                  handleCloseContextMenu();
+                }}
+              >
+                Delete All
+              </button>
+            )}
           </div>
         </div>
       )}

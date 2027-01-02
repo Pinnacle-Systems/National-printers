@@ -72,6 +72,8 @@ import {
   packing,
   salesDelivery,
   bank,
+  buyer,
+  currency,
 } from "./src/routes/index.js";
 import { setIo } from "./src/utils/notificationHelper.js";
 import { socketMain } from "./src/sockets/socket.js";
@@ -189,6 +191,8 @@ app.use("/machine", machine);
 app.use("/packing", packing);
 app.use("/salesDelivery", salesDelivery);
 app.use("/bank", bank);
+app.use("/buyer", buyer);
+app.use("/currency", currency);
 
 app.get("/retreiveFile/:fileName(*)", (req, res) => {
   let { fileName } = req.params;

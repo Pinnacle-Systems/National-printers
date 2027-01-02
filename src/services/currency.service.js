@@ -51,11 +51,17 @@ async function getSearch(req) {
 }
 
 async function create(body) {
-    const { name, code, companyId, active } = await body
+    const { name, code, symbol, exchangeRate, isBaseCurrency, companyId, active } = await body
     const data = await prisma.currency.create(
         {
             data: {
-                name, code, companyId: parseInt(companyId), active
+                name,
+                code: code || null,
+                symbol: symbol || null,
+                exchangeRate: exchangeRate !== undefined && exchangeRate !== "" && exchangeRate !== null ? parseFloat(exchangeRate) : null,
+                isBaseCurrency: Boolean(isBaseCurrency),
+                companyId: companyId ? parseInt(companyId) : null,
+                active: active ?? true,
             }
         }
     )
@@ -63,7 +69,7 @@ async function create(body) {
 }
 
 async function update(id, body) {
-    const { name, code, active } = await body
+    const { name, code, symbol, exchangeRate, isBaseCurrency, active } = await body
     const dataFound = await prisma.currency.findUnique({
         where: {
             id: parseInt(id)
@@ -76,7 +82,12 @@ async function update(id, body) {
         },
         data:
         {
-            name, code, active
+            name,
+            code: code || null,
+            symbol: symbol || null,
+            exchangeRate: exchangeRate !== undefined && exchangeRate !== "" && exchangeRate !== null ? parseFloat(exchangeRate) : null,
+            isBaseCurrency: Boolean(isBaseCurrency),
+            active: active ?? true,
         },
     })
     return { statusCode: 0, data };

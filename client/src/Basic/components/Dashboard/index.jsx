@@ -14,13 +14,12 @@ import {
 } from "chart.js";
 import { useState } from "react";
 import {
-  CheckCircle2,
-  Clock,
   FileText,
+  IndianRupee,
   PieChart,
-  Send,
-  ShoppingBag,
-  XCircle,
+  TrendingUp,
+  UserCheck,
+  UsersRound,
 } from "lucide-react";
 import secureLocalStorage from "react-secure-storage";
 
@@ -175,50 +174,43 @@ export default function Form() {
     {
       type: "total",
       label: "Total Enquiries",
-      value: summary.total,
+      value: isSummaryLoading ? "..." : summary.total,
       logo: <FileText size={36} className="text-blue-500" />,
       borderColor: "border-l-4 border-l-blue-500",
       subtitle: "All recorded enquiries",
+      clickable: true,
     },
     {
-      type: "sent",
-      label: "Sent for Approval",
-      value: summary.sent,
-      logo: <Send size={36} className="text-indigo-500" />,
-      borderColor: "border-l-4 border-l-indigo-500",
-      subtitle: "Layout approval sent",
+      type: "revenue",
+      label: "Revenue",
+      value: "$2500",
+      logo: <IndianRupee size={36} color={"#30b5fc"} />,
+      borderColor: "border-l-4 border-l-sky-400",
+      subtitle: "+5% since last month",
     },
     {
-      type: "pending",
-      label: "Waiting for Approval",
-      value: summary.pending,
-      logo: <Clock size={36} className="text-amber-500" />,
-      borderColor: "border-l-4 border-l-amber-500",
-      subtitle: "Pending approval action",
+      type: "increase",
+      label: "Increase",
+      value: "15%",
+      logo: <TrendingUp size={36} color={"#399918"} />,
+      borderColor: "border-l-4 border-l-green-600",
+      subtitle: "+15% since last month",
     },
     {
-      type: "approved",
-      label: "Approved Enquiries",
-      value: summary.approved,
-      logo: <CheckCircle2 size={36} className="text-emerald-500" />,
-      borderColor: "border-l-4 border-l-emerald-500",
-      subtitle: "Layout approved",
+      type: "users",
+      label: "Users",
+      value: 150,
+      logo: <UsersRound size={36} color={"#FF885B"} />,
+      borderColor: "border-l-4 border-l-orange-400",
+      subtitle: "+10% since last month",
     },
     {
-      type: "rejected",
-      label: "Rejected Enquiries",
-      value: summary.rejected,
-      logo: <XCircle size={36} className="text-rose-500" />,
-      borderColor: "border-l-4 border-l-rose-500",
-      subtitle: "Layout rejected",
-    },
-    {
-      type: "converted",
-      label: "Converted to Order",
-      value: summary.converted,
-      logo: <ShoppingBag size={36} className="text-purple-500" />,
-      borderColor: "border-l-4 border-l-purple-500",
-      subtitle: "Linked with Order Entry",
+      type: "manufacturers",
+      label: "Manufacturers",
+      value: 50,
+      logo: <UserCheck size={36} color={"#BE5985"} />,
+      borderColor: "border-l-4 border-l-pink-500",
+      subtitle: "+10% since last month",
     },
   ];
 
@@ -234,14 +226,18 @@ export default function Form() {
             </header>
 
             {/* Cards Section */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
               {cardsData.map((card) => (
                 <div
                   key={card.type}
-                  onClick={() =>
-                    setSelectedCard({ type: card.type, title: card.label })
-                  }
-                  className={`p-4 bg-white rounded-lg shadow ${card.borderColor} transition-transform transform hover:scale-105 cursor-pointer`}
+                  onClick={() => {
+                    if (card.clickable) {
+                      setSelectedCard({ type: card.type, title: card.label });
+                    }
+                  }}
+                  className={`p-4 bg-white rounded-lg shadow ${card.borderColor} transition-transform transform hover:scale-105 ${
+                    card.clickable ? "cursor-pointer" : "cursor-default"
+                  }`}
                 >
                   <div className="flex justify-between items-center gap-2">
                     <div className="min-w-0">
@@ -249,7 +245,7 @@ export default function Form() {
                         {card.label}
                       </p>
                       <h4 className="text-2xl font-bold text-gray-900 mt-1">
-                        {isSummaryLoading ? "..." : card.value}
+                        {card.value}
                       </h4>
                       <p className="mb-0 mt-1 text-[11px] text-gray-500 truncate">
                         {card.subtitle}

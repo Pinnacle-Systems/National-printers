@@ -45,3 +45,5 @@ export { default as PlateMasterApi } from "./PlateMasterService";
 export { default as DieMasterApi } from "./DieMasterService";
 export { default as MachineMasterApi } from "./MachineMasterService";
 export { default as bankMasterApi } from "./BankMasterService";
+export { default as buyerMasterApi } from "./BuyerMasterService";
+export { default as currencyMasterApi } from "./CurrencyMasterService";

@@ -9,6 +9,8 @@ import {
   getOrderEnquiryList,
   importEnquiries,
   sendLayout,
+  sendBackItem,
+  revertApprovedItem,
   getDashboardSummary,
   getDashboardDetails,
 } from "../controllers/enquiry.controller.js";
@@ -23,6 +25,8 @@ router.get("/dashboardSummary", getDashboardSummary);
 router.get("/dashboardDetails", getDashboardDetails);
 
 router.put("/sendLayout/:id", sendLayout);
+router.put("/sendBack/:id", sendBackItem);
+router.put("/revertToPending/:id", revertApprovedItem);
 router.put("/:id", multerUploadForGrid.array("images"), update);
 router.get("/:id", getOne);
 router.delete("/:id", remove);

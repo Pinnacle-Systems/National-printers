@@ -68,3 +68,5 @@ export const MACHINE_API = "machine";
 export const PACKING_API = "packing";
 export const SALES_DELIVERY_API = "salesDelivery";
 export const BANK_API = "bank";
+export const BUYER_API = "buyer";
+export const CURRENCY_API = "currency";

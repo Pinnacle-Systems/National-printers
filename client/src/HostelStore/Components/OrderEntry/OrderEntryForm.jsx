@@ -296,7 +296,14 @@ const OrderEntryForm = ({
             setEnquiryDocId(enquiry.docId || "");
             setCustomerId(enquiry.customerId || "");
             if (enquiry.enquiryItems && enquiry.enquiryItems.length > 0) {
-              const mappedItems = enquiry.enquiryItems.map((ei) => ({
+              const eligibleItems = enquiry.enquiryItems.filter((ei) => {
+                if (ei.isConverted) return false;
+                if (enquiry.hasApprovalConfigured) {
+                  return ei.approvalStatus?.status === "APPROVED";
+                }
+                return true;
+              });
+              const mappedItems = eligibleItems.map((ei) => ({
                 enquiryItemsId: ei.id,
                 itemGroupId: ei.itemGroupId || "",
                 styleItemId: ei.styleItemId || "",

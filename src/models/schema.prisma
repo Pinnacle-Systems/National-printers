@@ -73,6 +73,7 @@ model Company {
   salesDeliveries     SalesDelivery[]
   currencies          Currency[]
   banks               Bank[]
+  buyers              Buyer[]
 }
 
 model Subscription {
@@ -231,6 +232,7 @@ model User {
   enquiriesCreatedBy             Enquiry[]              @relation(name: "createdBy")
   enquiriesUpdatedBy             Enquiry[]              @relation(name: "updatedBy")
   enquiriesSendLayout            Enquiry[]              @relation(name: "sendLayoutBy")
+  enquiryItemSendLayouts         EnquiryItems[]         @relation(name: "enquiryItemSendLayoutBy")
 }
 
 model Employee {
@@ -283,6 +285,7 @@ model Employee {
   User               User[]
   JobCardDesigner    JobCard[]         @relation("designer")
   JobCardFollowUp    JobCard[]         @relation("followUp")
+  enquiryFollowUps   EnquiryItems[]    @relation("enquiryItemFollowUp")
 }
 
 model FinYear {
@@ -326,6 +329,7 @@ model Country {
   active    Boolean @default(true)
   Company   Company @relation(fields: [companyId], references: [id])
   companyId Int
+  buyers    Buyer[]
 }
 
 model State {
@@ -337,6 +341,7 @@ model State {
   countryId Int
   city      City[]
   active    Boolean @default(true)
+  buyers    Buyer[]
 }
 
 model City {
@@ -351,6 +356,7 @@ model City {
   Party           Party[]
   PartyBranch     PartyBranch[]
   banks           Bank[]
+  buyers          Buyer[]
 }
 
 model Department {
@@ -1910,6 +1916,8 @@ model Enquiry {
   branchId           Int?
   customer           Party?         @relation(fields: [customerId], references: [id])
   customerId         Int?
+  buyer              Buyer?         @relation(fields: [buyerId], references: [id])
+  buyerId            Int?
   finYearId          Int?
   FinYear            FinYear?       @relation(fields: [finYearId], references: [id])
   remarks            String?
@@ -1923,8 +1931,9 @@ model Enquiry {
 }
 
 model EnquiryItems {
-  id          Int          @id @default(autoincrement())
-  Enquiry     Enquiry      @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  id                 Int          @id @default(autoincrement())
+  docId              String?
+  Enquiry            Enquiry      @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
   enquiryId   Int
   styleItemId Int?
   StyleItem   StyleItem?   @relation(fields: [styleItemId], references: [id])
@@ -1934,10 +1943,16 @@ model EnquiryItems {
   Hsn         Hsn?         @relation(fields: [hsnId], references: [id])
   uomId       Int?
   Uom         Uom?         @relation(fields: [uomId], references: [id])
-  styleImage  String?
-  itemOrder   Int          @default(0)
-  remarks     String?
-  orderItems  OrderItems[]
+  followUpId  Int?
+  followUp    Employee?    @relation("enquiryItemFollowUp", fields: [followUpId], references: [id])
+  styleImage         String?
+  itemOrder          Int          @default(0)
+  remarks            String?
+  sendLayoutApproval Boolean      @default(false)
+  sendLayoutBy       User?        @relation("enquiryItemSendLayoutBy", fields: [sendLayoutById], references: [id])
+  sendLayoutById     Int?
+  sendLayoutAt       DateTime?
+  orderItems         OrderItems[]
 }
 
 model OrderEntry {
@@ -2657,6 +2672,7 @@ model Currency {
   active         Boolean  @default(true)
 
   Ledger Ledger[]
+  buyers Buyer[]
 }
 
 model Bank {
@@ -2672,4 +2688,33 @@ model Bank {
   active           Boolean           @default(true)
   bankHolderName   String?
   proformaInvoices ProformaInvoice[]
+}
+
+model Buyer {
+  id             Int       @id @default(autoincrement())
+  name           String
+  code           String?   @unique
+  address        String?
+  country        Country?  @relation(fields: [countryId], references: [id])
+  countryId      Int?
+  state          State?    @relation(fields: [stateId], references: [id])
+  stateId        Int?
+  city           City?     @relation(fields: [cityId], references: [id])
+  cityId         Int?
+  zipCode        String?
+  currency       Currency? @relation(fields: [currencyId], references: [id])
+  currencyId     Int?
+  phone          String?
+  fax            String?
+  email          String?
+  contactPerson  String?
+  contactPhone   String?
+  contactEmail   String?
+  contactAddress String?
+  active         Boolean   @default(true)
+  Company        Company?  @relation(fields: [companyId], references: [id])
+  companyId      Int?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  enquiries      Enquiry[]
 }
