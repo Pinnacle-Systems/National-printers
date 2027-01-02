@@ -15,6 +15,7 @@ import Swal from "sweetalert2";
 import { dropDownListObject } from "../../../Utils/contructObject";
 import useInvalidateTags from "../../../CustomHooks/useInvalidateTags.js";
 import { PartyMaster } from "../index.js";
+import { BuyerMaster } from "../../../Basic/components/index.js";
 import { DropdownWithModal } from "../../../Inputs/Reuseable.js";
 import Modal from "../../../UiComponents/Modal/index.js";
 import { getImageUrlPath } from "../../../Constants/index.js";
@@ -29,18 +30,22 @@ import { useAddApprovalStausMutation } from "../../../redux/uniformService/PoSer
 import EnquiryItems from "./EnquiryItems.jsx";
 import { useGetStyleItemMasterQuery } from "../../../redux/services/StyleItemMasterService.js";
 import { useGetUnitOfMeasurementMasterQuery } from "../../../redux/uniformService/UnitOfMeasurementServices.js";
+import { useGetBuyerQuery } from "../../../redux/services/BuyerMasterService.js";
+import { useGetEmployeeQuery } from "../../../redux/services/EmployeeMasterService.js";
 import {
   CommonFormFooter,
   TransactionLayout,
 } from "../../../Basic/components/Reuseable/index.js";
 import { invalidateItems } from "../../../redux/Dispatch/ItemsInvalidateTags.js";
 
-const createEmptyEnquiryItems = (count = 8) =>
+  const createEmptyEnquiryItems = (count = 8) =>
   Array.from({ length: count }, () => ({
+    docId: "New",
     itemGroupId: "",
     styleItemId: "",
     uomId: "",
     hsnId: "",
+    followUpId: "",
     remarks: "",
   }));
 
@@ -89,6 +94,7 @@ const EnquiryForm = ({
     moment.utc(today).format("YYYY-MM-DD"),
   );
   const [customerId, setCustomerId] = useState("");
+  const [buyerId, setBuyerId] = useState("");
   const [remarks, setRemarks] = useState("");
   const [docId, setDocId] = useState("");
   const [attachmentModal, setAttachmentModal] = useState(false);
@@ -111,6 +117,8 @@ const EnquiryForm = ({
     params: { ...params },
   });
   const { data: uomList } = useGetUnitOfMeasurementMasterQuery({ params });
+  const { data: buyerList } = useGetBuyerQuery({ params: { companyId } });
+  const { data: employeeList } = useGetEmployeeQuery({ params: { companyId } });
 
   const [addData] = useAddEnquiryMutation();
   const [updateData] = useUpdateEnquiryMutation();
@@ -150,9 +158,7 @@ const EnquiryForm = ({
           title: "Success",
           text:
             result.message ||
-            (actionType === "APPROVE"
-              ? "Layout Approved!"
-              : "Rejected!"),
+            (actionType === "APPROVE" ? "Layout Approved!" : "Rejected!"),
           timer: 2000,
           showConfirmButton: false,
         });
@@ -231,17 +237,22 @@ const EnquiryForm = ({
           : moment.utc(new Date()).format("YYYY-MM-DD"),
       );
       setCustomerId(data?.customerId || "");
+      setBuyerId(data?.buyerId || "");
       setRemarks(data?.remarks || "");
       setAttachments(data?.attachments ? data?.attachments : []);
       childRecord.current = data?.childRecord ? data?.childRecord : 0;
 
       const initialItems = (data?.enquiryItems || []).map((item) => ({
         id: item.id,
+        docId: item.docId || "New",
         itemGroupId: item.itemGroupId || "",
         styleItemId: item.styleItemId || "",
         uomId: item.uomId || "",
         hsnId: item.hsnId || "",
+        followUpId: item.followUpId || "",
         remarks: item.remarks || "",
+        approvalStatus: item.approvalStatus,
+        isConverted: item.isConverted,
       }));
 
       const emptyRowsCount = Math.max(0, 8 - initialItems.length);
@@ -267,6 +278,7 @@ const EnquiryForm = ({
     branchId,
     userId,
     customerId,
+    buyerId,
     remarks,
     finYearId,
     attachments: attachments?.filter((i) => i.filePath),
@@ -514,23 +526,30 @@ const EnquiryForm = ({
         </div>
       </div>
 
-      <div className="flex-1 border border-slate-200 p-2 bg-white rounded-md shadow-sm">
+      <div className="flex-none border border-slate-200 p-2 bg-white rounded-md shadow-sm">
         <h2 className="text-[10px] font-bold text-gray-500 mb-1 uppercase border-b pb-0.5">
           Customer Details
         </h2>
-        <div className="grid grid-cols-12 gap-2">
-          <div className="col-span-4">
+        <div className="flex gap-2">
+          <div className="w-[30vw]">
             <DropdownWithModal
               name="Customer"
-              options={dropDownListObject(
-                id
-                  ? customerList?.data?.filter((item) => item?.isCustomer)
-                  : customerList?.data?.filter(
-                      (item) => item?.active && item?.isCustomer,
-                    ),
-                "name",
-                "id",
-              )}
+              options={(id
+                ? customerList?.data?.filter((item) => item?.isCustomer)
+                : customerList?.data?.filter(
+                    (item) => item?.active && item?.isCustomer,
+                  )
+              )?.map((item) => {
+                const branchName =
+                  item?.PartyBranch?.map((b) => b?.name)
+                    .filter(Boolean)
+                    .join(", ") || "-";
+                const cityName = item?.City?.name || "-";
+                return {
+                  show: `${item?.name || ""} / ${branchName} / ${cityName}`,
+                  value: item?.id,
+                };
+              })}
               value={customerId}
               setValue={handleCustomerChange}
               required={true}
@@ -542,7 +561,7 @@ const EnquiryForm = ({
               ref={customerRef}
             />
           </div>
-          <div className="col-span-2">
+          <div className="w-36">
             <TextInput
               name="Contact Person"
               value={findFromList(
@@ -553,7 +572,7 @@ const EnquiryForm = ({
               disabled={true}
             />
           </div>
-          <div className="col-span-1">
+          <div className="w-28">
             <TextInput
               name="Phone"
               value={findFromList(
@@ -564,6 +583,31 @@ const EnquiryForm = ({
               disabled={true}
             />
           </div>
+        </div>
+      </div>
+
+      <div className="flex-1 border border-slate-200 p-2 bg-white rounded-md shadow-sm">
+        <h2 className="text-[10px] font-bold text-gray-500 mb-1 uppercase border-b pb-0.5">
+          Buyer Details
+        </h2>
+        <div>
+          <DropdownWithModal
+            name="Buyer Name"
+            options={(id
+              ? buyerList?.data
+              : buyerList?.data?.filter((item) => item?.active)
+            )?.map((item) => ({
+              show: `${item?.name || ""} / ${item?.city?.name || "-"}`,
+              value: item?.id,
+            }))}
+            value={buyerId}
+            setValue={setBuyerId}
+            readOnly={isReadOnly}
+            addNewLabel="+ Add New Buyer"
+            childComponent={BuyerMaster}
+            addNewModalWidth="w-[62%] h-[70%]"
+            disabled={id}
+          />
         </div>
       </div>
     </div>
@@ -606,45 +650,6 @@ const EnquiryForm = ({
             <HiOutlineRefresh className="w-3.5 h-3.5 mr-2" />
             {id ? "Update & New " : "Save & New"}
           </button>
-
-          {id &&
-            (!singleData?.data?.sendLayoutApproval ||
-              status === "REJECTED") && (
-              <button
-                type="button"
-                onClick={handleSendLayout}
-                className="bg-indigo-700 text-white px-2 py-1 rounded hover:bg-indigo-800 flex items-center text-xs font-medium"
-              >
-                <FiSend className="w-3.5 h-3.5 mr-2" />
-                Send Layout
-              </button>
-            )}
-
-          {id &&
-            singleData?.data?.sendLayoutApproval &&
-            status === "PENDING" &&
-            canApprove && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleApprovalAction("REJECT")}
-                  disabled={isReadOnly}
-                  className={`bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700 flex items-center text-xs font-medium ${isReadOnly ? "cursor-not-allowed opacity-50" : ""}`}
-                >
-                  <FiX className="w-3.5 h-3.5 mr-2" />
-                  Reject
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleApprovalAction("APPROVE")}
-                  disabled={isReadOnly}
-                  className={`bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700 flex items-center text-xs font-medium ${isReadOnly ? "cursor-not-allowed opacity-50" : ""}`}
-                >
-                  <FiCheck className="w-3.5 h-3.5 mr-2" />
-                  Approve
-                </button>
-              </>
-            )}
         </div>
 
         {/* Right Buttons */}
@@ -692,7 +697,9 @@ const EnquiryForm = ({
               actionType === "APPROVE" ? "text-green-700" : "text-red-700"
             }`}
           >
-            {actionType === "APPROVE" ? "✅ Approve Layout" : "❌ Reject Layout"}
+            {actionType === "APPROVE"
+              ? "✅ Approve Layout"
+              : "❌ Reject Layout"}
           </h2>
 
           <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs space-y-1.5">
@@ -1020,6 +1027,7 @@ const EnquiryForm = ({
             readOnly={isReadOnly || childRecord.current > 0 || gridDisable}
             styleItemList={styleItemList}
             uomList={uomList}
+            employeeList={employeeList}
             id={id}
           />
         }

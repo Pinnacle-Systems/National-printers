@@ -15,6 +15,7 @@ const EnquiryItems = ({
   readOnly,
   styleItemList,
   uomList,
+  employeeList,
   id,
 }) => {
   const { companyId } = getCommonParams();
@@ -35,10 +36,12 @@ const EnquiryItems = ({
   };
 
   const EMPTY_ROW = {
+    docId: "New",
     itemGroupId: "",
     styleItemId: "",
     uomId: "",
     hsnId: "",
+    followUpId: "",
     remarks: "",
   };
 
@@ -142,6 +145,9 @@ const EnquiryItems = ({
               <th className="sticky top-0 z-20 bg-gray-200 w-6 px-1 py-1 text-center font-medium border-t border-b border-r border-gray-300 text-[11px]">
                 S.No
               </th>
+              <th className="sticky top-0 z-20 bg-gray-200 w-36 px-2 py-1 text-center font-medium border-t border-b border-r border-gray-300 text-[11px]">
+                Item No
+              </th>
               <th className="sticky top-0 z-20 bg-gray-200 w-[400px] px-2 py-1 text-center font-medium border-t border-b border-r border-gray-300 text-[11px]">
                 Item
               </th>
@@ -157,20 +163,34 @@ const EnquiryItems = ({
               <th className="sticky top-0 z-20 bg-gray-200 w-16 px-1 py-1 text-center font-medium border-t border-b border-r border-gray-300 text-[11px]">
                 Image
               </th>
+              <th className="sticky top-0 z-20 bg-gray-200 w-48 px-2 py-1 text-center font-medium border-t border-b border-r border-gray-300 text-[11px]">
+                Follow Up
+              </th>
               <th className="sticky top-0 z-20 bg-gray-200 w-full px-2 py-1 text-center font-medium border-t border-b border-r border-gray-300 text-[11px]">
                 Remarks
               </th>
             </tr>
           </thead>
           <tbody>
-            {enquiryItems?.map((row, index) => (
+            {enquiryItems?.map((row, index) => {
+              const rowLocked =
+                readOnly ||
+                row.isConverted ||
+                ["PENDING", "APPROVED", "REJECTED"].includes(
+                  row.approvalStatus?.status,
+                );
+              return (
               <tr
                 key={index}
                 className={`${index % 2 === 0 ? "bg-white" : "bg-gray-50"} h-7 cursor-pointer hover:bg-indigo-50`}
-                onContextMenu={(e) => !readOnly && handleRightClick(e, index)}
+                onContextMenu={(e) => !rowLocked && handleRightClick(e, index)}
               >
                 <td className="text-[11px] text-center border-b border-r border-gray-300">
                   {index + 1}
+                </td>
+
+                <td className="text-[11px] text-center border-b border-r border-gray-300 px-1 text-gray-700 font-medium whitespace-nowrap">
+                  {row.docId || "New"}
                 </td>
 
                 <td className="border-b border-r border-gray-300 grid-editable-cell">
@@ -290,6 +310,30 @@ const EnquiryItems = ({
                   })()}
                 </td>
 
+                {/* Follow Up Column */}
+                <td className="border-b border-r border-gray-300 grid-editable-cell">
+                  <FxSelectWithAdd
+                    inputId={`followUpId-input-${index}`}
+                    value={row.followUpId || ""}
+                    onChange={(val) =>
+                      handleInputChange(val, index, "followUpId")
+                    }
+                    options={(employeeList?.data || [])
+                      .filter((item) => (id ? true : item.active))
+                      .map((item) => ({
+                        label: item.employeeId
+                          ? `${item.name} / ${item.employeeId}`
+                          : item.regNo
+                            ? `${item.name} / ${item.regNo}`
+                            : item.name,
+                        value: item.id,
+                      }))}
+                    readOnly={readOnly}
+                    placeholder=""
+                    addNew={false}
+                  />
+                </td>
+
                 {/* Remarks Column */}
                 <td className="border-b border-r border-gray-300 grid-editable-cell">
                   <input
@@ -321,12 +365,13 @@ const EnquiryItems = ({
                         }
                       }
                     }}
-                    disabled={readOnly}
+                    disabled={rowLocked}
                     placeholder="Remarks"
                   />
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -268,6 +268,13 @@ const SidebarComponent = ({
         className="w-[23px]  flex justify-center items-center bg-white border-2 border-white rounded shadow"
       />
     ),
+    "CURRENCY MASTER": (
+      <img
+        src={currency}
+        alt="currency"
+        className="w-[23px]  flex justify-center items-center bg-white border-2 border-white rounded shadow"
+      />
+    ),
     "TERMS & CONDTIONS MASTER": (
       <img
         src={Term}

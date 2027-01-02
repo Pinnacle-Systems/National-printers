@@ -232,6 +232,7 @@ model User {
   enquiriesCreatedBy             Enquiry[]              @relation(name: "createdBy")
   enquiriesUpdatedBy             Enquiry[]              @relation(name: "updatedBy")
   enquiriesSendLayout            Enquiry[]              @relation(name: "sendLayoutBy")
+  enquiryItemSendLayouts         EnquiryItems[]         @relation(name: "enquiryItemSendLayoutBy")
 }
 
 model Employee {
@@ -284,6 +285,7 @@ model Employee {
   User               User[]
   JobCardDesigner    JobCard[]         @relation("designer")
   JobCardFollowUp    JobCard[]         @relation("followUp")
+  enquiryFollowUps   EnquiryItems[]    @relation("enquiryItemFollowUp")
 }
 
 model FinYear {
@@ -1914,6 +1916,8 @@ model Enquiry {
   branchId           Int?
   customer           Party?         @relation(fields: [customerId], references: [id])
   customerId         Int?
+  buyer              Buyer?         @relation(fields: [buyerId], references: [id])
+  buyerId            Int?
   finYearId          Int?
   FinYear            FinYear?       @relation(fields: [finYearId], references: [id])
   remarks            String?
@@ -1927,8 +1931,9 @@ model Enquiry {
 }
 
 model EnquiryItems {
-  id          Int          @id @default(autoincrement())
-  Enquiry     Enquiry      @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  id                 Int          @id @default(autoincrement())
+  docId              String?
+  Enquiry            Enquiry      @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
   enquiryId   Int
   styleItemId Int?
   StyleItem   StyleItem?   @relation(fields: [styleItemId], references: [id])
@@ -1938,10 +1943,16 @@ model EnquiryItems {
   Hsn         Hsn?         @relation(fields: [hsnId], references: [id])
   uomId       Int?
   Uom         Uom?         @relation(fields: [uomId], references: [id])
-  styleImage  String?
-  itemOrder   Int          @default(0)
-  remarks     String?
-  orderItems  OrderItems[]
+  followUpId  Int?
+  followUp    Employee?    @relation("enquiryItemFollowUp", fields: [followUpId], references: [id])
+  styleImage         String?
+  itemOrder          Int          @default(0)
+  remarks            String?
+  sendLayoutApproval Boolean      @default(false)
+  sendLayoutBy       User?        @relation("enquiryItemSendLayoutBy", fields: [sendLayoutById], references: [id])
+  sendLayoutById     Int?
+  sendLayoutAt       DateTime?
+  orderItems         OrderItems[]
 }
 
 model OrderEntry {
@@ -2705,4 +2716,5 @@ model Buyer {
   companyId      Int?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  enquiries      Enquiry[]
 }

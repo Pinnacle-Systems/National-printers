@@ -20,6 +20,7 @@ import {
 } from "../utils/approvalHelper.js";
 
 const REFERENCE_PAGE = "ENQUIRY";
+const ITEM_REFERENCE_PAGE = "ENQUIRY_ITEM";
 
 async function getNextDocId(
   branchId,
@@ -130,6 +131,7 @@ async function get(req) {
     searchDocDate,
     finYearId,
     searchCustomer,
+    searchBuyer,
     searchOrderNo,
     searchOrderDate,
   } = req.query;
@@ -183,6 +185,14 @@ async function get(req) {
           },
         }
       : undefined,
+    buyer: searchBuyer
+      ? {
+          name: {
+            contains: searchBuyer,
+            mode: "insensitive",
+          },
+        }
+      : undefined,
     ...(searchOrderNo
       ? {
           orderEntries: {
@@ -204,10 +214,71 @@ async function get(req) {
         name: true,
       },
     },
+    buyer: {
+      select: {
+        id: true,
+        name: true,
+      },
+    },
     sendLayoutBy: {
       select: {
         id: true,
         username: true,
+      },
+    },
+    enquiryItems: {
+      select: {
+        id: true,
+        docId: true,
+        itemOrder: true,
+        remarks: true,
+        sendLayoutApproval: true,
+        sendLayoutAt: true,
+        sendLayoutBy: {
+          select: {
+            id: true,
+            username: true,
+          },
+        },
+        StyleItem: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        ItemGroup: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        Uom: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        Hsn: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        followUp: {
+          select: {
+            id: true,
+            name: true,
+            employeeId: true,
+          },
+        },
+        _count: {
+          select: {
+            orderItems: true,
+          },
+        },
+      },
+      orderBy: {
+        itemOrder: "asc",
       },
     },
     orderEntries: {
@@ -219,7 +290,6 @@ async function get(req) {
       orderBy: {
         id: "desc",
       },
-      take: 1,
     },
     _count: {
       select: {
@@ -292,15 +362,18 @@ async function get(req) {
     data = rowsResult;
   }
 
-  const { module, hasApproval } = await getModuleApprovalSetup(
+  const { hasApproval } = await getModuleApprovalSetup(
     REFERENCE_PAGE,
     branchId,
   );
-  const enquiryIds = data.map((e) => e.id);
+  const allItemIds = data.flatMap((e) => (e.enquiryItems || []).map((i) => i.id));
   const approvalLogs =
-    enquiryIds.length > 0
+    allItemIds.length > 0
       ? await prisma.approvalLog.findMany({
-          where: { referencePage: REFERENCE_PAGE, referenceId: { in: enquiryIds } },
+          where: {
+            referencePage: ITEM_REFERENCE_PAGE,
+            referenceId: { in: allItemIds },
+          },
           select: {
             id: true,
             referenceId: true,
@@ -331,61 +404,59 @@ async function get(req) {
     return acc;
   }, {});
 
-  const activeConfigs =
-    hasApproval && module
-      ? await prisma.approvalConfig.findMany({
-          where: {
-            moduleId: module.id,
-            branchId: branchId ? parseInt(branchId) : undefined,
-            active: true,
-          },
-          include: {
-            ConfigConditions: {
-              include: { Field: true, Operator: true, CompareField: true },
-            },
-            approvalLevels: {
-              include: { LevelUsers: true },
-              orderBy: { levelNo: "asc" },
-            },
-          },
-        })
-      : [];
-
   let resolvedData = data.map((enquiry) => {
-    const log = approvalLogMap[enquiry.id] ?? null;
-
-    let shouldTrigger = false;
-    if (
-      !log &&
-      enquiry.sendLayoutApproval &&
-      hasApproval &&
-      activeConfigs.length > 0
-    ) {
-      shouldTrigger = evaluateConfigs(activeConfigs, enquiry);
-    }
-
-    const approvalStatus = !enquiry.sendLayoutApproval
-      ? {
-          status: "NOT_SENT",
-          label: "Layout Not Sent",
-          color: "gray",
-          currentLevel: null,
-          levelLogs: [],
+    const resolvedItems = (enquiry.enquiryItems || []).map((item) => {
+      const log = approvalLogMap[item.id] ?? null;
+      let approvalStatus;
+      if (!item.sendLayoutApproval) {
+        if (log?.status === "SEND_BACK") {
+          approvalStatus = {
+            status: "SEND_BACK",
+            label: "Sent Back",
+            color: "yellow",
+            remarks: log.remarks || null,
+            currentLevel: null,
+            levelLogs: log.LevelLogs ?? [],
+          };
+        } else {
+          approvalStatus = {
+            status: "NOT_SENT",
+            label: "Layout Not Sent",
+            color: "gray",
+            currentLevel: null,
+            levelLogs: [],
+          };
         }
-      : {
-          ...getApprovalStatus(log, !!log || shouldTrigger),
+      } else {
+        approvalStatus = {
+          ...getApprovalStatus(log, !!log || hasApproval),
           approvedBy: log?.ApprovedBy?.username || null,
           approvedAt: log?.approvedAt || null,
           rejectedBy: log?.RejectedBy?.username || null,
           rejectedAt: log?.rejectedAt || null,
         };
+      }
+
+      return {
+        ...item,
+        isConverted: (item._count?.orderItems ?? 0) > 0,
+        approvalStatus,
+      };
+    });
+
+    const hasApprovedOrRejectedItem = resolvedItems.some((item) =>
+      ["APPROVED", "REJECTED"].includes(item.approvalStatus?.status),
+    );
+    const hasConvertedItem = resolvedItems.some((item) => item.isConverted);
 
     return {
       ...enquiry,
+      enquiryItems: resolvedItems,
+      hasApprovedOrRejectedItem,
+      hasConvertedItem,
       orderDocId: enquiry.orderEntries?.[0]?.docId || null,
       orderDocDate: enquiry.orderEntries?.[0]?.docDate || null,
       childRecord: enquiry._count.orderEntries,
-      approvalStatus,
     };
   });
 
@@ -410,8 +481,33 @@ async function getOne(id) {
           Uom: true,
           Hsn: true,
           ItemGroup: true,
+          sendLayoutBy: {
+            select: {
+              id: true,
+              username: true,
+            },
+          },
+          followUp: {
+            select: {
+              id: true,
+              name: true,
+              employeeId: true,
+              regNo: true,
+            },
+          },
+          _count: {
+            select: {
+              orderItems: true,
+            },
+          },
         },
         orderBy: { itemOrder: "asc" },
+      },
+      buyer: {
+        select: {
+          id: true,
+          name: true,
+        },
       },
       Branch: {
         select: {
@@ -439,22 +535,76 @@ async function getOne(id) {
     },
   });
   if (!data) return NoRecordFound("Enquiry");
-  const log = await getApprovalLog(id, REFERENCE_PAGE);
-  const approvalStatus = !data.sendLayoutApproval
-    ? {
-        status: "NOT_SENT",
-        label: "Layout Not Sent",
-        color: "gray",
-        currentLevel: null,
-        levelLogs: [],
-      }
-    : getApprovalStatus(log, !!log);
+  const { hasApproval } = await getModuleApprovalSetup(
+    REFERENCE_PAGE,
+    data.branchId,
+  );
+  const itemIds = (data.enquiryItems || []).map((i) => i.id);
+  const itemLogs =
+    itemIds.length > 0
+      ? await prisma.approvalLog.findMany({
+          where: {
+            referencePage: ITEM_REFERENCE_PAGE,
+            referenceId: { in: itemIds },
+          },
+          include: {
+            ApprovedBy: { select: { id: true, username: true } },
+            RejectedBy: { select: { id: true, username: true } },
+            LevelLogs: {
+              include: { User: { select: { id: true, username: true } } },
+              orderBy: { createdAt: "asc" },
+            },
+          },
+        })
+      : [];
+  const itemLogMap = itemLogs.reduce((acc, l) => {
+    acc[l.referenceId] = l;
+    return acc;
+  }, {});
+
+  const resolvedItems = (data.enquiryItems || []).map((item) => {
+    const log = itemLogMap[item.id] ?? null;
+    const approvalStatus = !item.sendLayoutApproval
+      ? log?.status === "SEND_BACK"
+        ? {
+            status: "SEND_BACK",
+            label: "Sent Back",
+            color: "yellow",
+            remarks: log.remarks || null,
+            currentLevel: null,
+            levelLogs: log.LevelLogs ?? [],
+          }
+        : {
+            status: "NOT_SENT",
+            label: "Layout Not Sent",
+            color: "gray",
+            currentLevel: null,
+            levelLogs: [],
+          }
+      : {
+          ...getApprovalStatus(log, !!log || hasApproval),
+          approvedBy: log?.ApprovedBy?.username || null,
+          approvedAt: log?.approvedAt || null,
+          rejectedBy: log?.RejectedBy?.username || null,
+          rejectedAt: log?.rejectedAt || null,
+        };
+    return {
+      ...item,
+      isConverted: (item._count?.orderItems ?? 0) > 0,
+      approvalStatus,
+    };
+  });
+
   return {
     statusCode: 0,
     data: {
       ...data,
+      enquiryItems: resolvedItems,
+      hasApprovalConfigured: hasApproval,
+      hasApprovedOrRejectedItem: resolvedItems.some((item) =>
+        ["APPROVED", "REJECTED"].includes(item.approvalStatus?.status),
+      ),
       childRecord: data._count.orderEntries,
-      approvalStatus,
     },
   };
 }
@@ -467,6 +617,7 @@ async function create(body) {
     userDate,
     deliveryDate,
     customerId,
+    buyerId,
     remarks,
     finYearId,
     attachments,
@@ -491,10 +642,12 @@ async function create(body) {
 
   const toId = (val) => (val ? parseInt(val) : null);
   const mapEnquiryItemData = (item, index) => ({
+    docId: `${newDocId}/${index + 1}`,
     styleItemId: toId(item?.styleItemId),
     itemGroupId: toId(item?.itemGroupId),
     uomId: toId(item?.uomId),
     hsnId: toId(item?.hsnId),
+    followUpId: toId(item?.followUpId),
     itemOrder: index !== undefined ? index : item?.itemOrder,
     remarks: item?.remarks,
   });
@@ -524,6 +677,7 @@ async function create(body) {
         createdById: toId(userId),
         branchId: toId(branchId),
         customerId: toId(customerId),
+        buyerId: toId(buyerId),
         finYearId: toId(finYearId),
         remarks,
         enquiryItems:
@@ -559,6 +713,7 @@ async function update(id, body, files) {
     userDate,
     deliveryDate,
     customerId,
+    buyerId,
     remarks,
     attachments,
     enquiryItems,
@@ -614,11 +769,19 @@ async function update(id, body, files) {
   updatedAttachmentsWithNewFile.forEach((att) => unlinkFile(att.filePath));
 
   const toId = (val) => (val ? parseInt(val) : null);
-  const mapEnquiryItemData = (item) => ({
+  const maxExistingSerial = (dataFound.enquiryItems || []).reduce((max, item) => {
+    const num = item.docId ? parseInt(String(item.docId).split("/").pop()) : 0;
+    return !isNaN(num) && num > max ? num : max;
+  }, 0);
+  let nextSerial = maxExistingSerial;
+
+  const mapEnquiryItemData = (item, assignedDocId) => ({
+    ...(assignedDocId ? { docId: assignedDocId } : {}),
     styleItemId: toId(item?.styleItemId),
     itemGroupId: toId(item?.itemGroupId),
     uomId: toId(item?.uomId),
     hsnId: toId(item?.hsnId),
+    followUpId: toId(item?.followUpId),
     itemOrder: item?.itemOrder,
     remarks: item?.remarks,
   });
@@ -636,6 +799,7 @@ async function update(id, body, files) {
         updatedById: toId(userId),
         branchId: toId(branchId),
         customerId: toId(customerId),
+        buyerId: toId(buyerId),
         remarks,
         enquiryItems: {
           deleteMany: incomingItemIds.length
@@ -649,7 +813,13 @@ async function update(id, body, files) {
             })),
           create: parsedItems
             .filter((item) => !item.id)
-            .map((item) => mapEnquiryItemData(item)),
+            .map((item) => {
+              nextSerial += 1;
+              return mapEnquiryItemData(
+                item,
+                `${dataFound.docId}/${nextSerial}`,
+              );
+            }),
         },
         attachments: {
           deleteMany: {
@@ -696,16 +866,59 @@ async function update(id, body, files) {
 
 async function remove(id) {
   const enquiryId = parseInt(id);
-  await prisma.approvalLog.deleteMany({
-    where: { referencePage: REFERENCE_PAGE, referenceId: enquiryId },
-  });
   const dataFound = await prisma.enquiry.findUnique({
-    where: { id: parseInt(id) },
+    where: { id: enquiryId },
     include: {
       attachments: { select: { filePath: true } },
+      enquiryItems: {
+        select: {
+          id: true,
+          _count: { select: { orderItems: true } },
+        },
+      },
+      _count: { select: { orderEntries: true } },
     },
   });
   if (!dataFound) return NoRecordFound("Enquiry");
+
+  const itemIds = (dataFound.enquiryItems || []).map((i) => i.id);
+  const hasConverted =
+    (dataFound._count?.orderEntries ?? 0) > 0 ||
+    (dataFound.enquiryItems || []).some((i) => (i._count?.orderItems ?? 0) > 0);
+  if (hasConverted) {
+    return {
+      statusCode: 1,
+      message: "Cannot delete Enquiry: already converted to Order",
+    };
+  }
+
+  if (itemIds.length > 0) {
+    const lockedLog = await prisma.approvalLog.findFirst({
+      where: {
+        referencePage: ITEM_REFERENCE_PAGE,
+        referenceId: { in: itemIds },
+        status: { in: ["APPROVED", "REJECTED"] },
+      },
+      select: { id: true, status: true },
+    });
+    if (lockedLog) {
+      return {
+        statusCode: 1,
+        message: "Cannot delete Enquiry: approved or rejected items exist",
+      };
+    }
+
+    await prisma.approvalLog.deleteMany({
+      where: {
+        referencePage: ITEM_REFERENCE_PAGE,
+        referenceId: { in: itemIds },
+      },
+    });
+  }
+
+  await prisma.approvalLog.deleteMany({
+    where: { referencePage: REFERENCE_PAGE, referenceId: enquiryId },
+  });
 
   dataFound?.attachments?.forEach((att) => {
     if (!att.filePath) return;
@@ -717,7 +930,7 @@ async function remove(id) {
 
   const data = await prisma.enquiry.delete({
     where: {
-      id: parseInt(id),
+      id: enquiryId,
     },
   });
 
@@ -741,27 +954,30 @@ async function getOrderEnquiryList(req) {
     parsedBranchId,
   );
 
-  let approvedEnquiryIds = null;
+  let approvedItemIdSet = null;
   if (hasApproval) {
     const approvedLogs = await prisma.approvalLog.findMany({
       where: {
-        referencePage: REFERENCE_PAGE,
+        referencePage: ITEM_REFERENCE_PAGE,
         status: "APPROVED",
       },
       select: { referenceId: true },
     });
-    approvedEnquiryIds = approvedLogs.map((log) => log.referenceId);
+    approvedItemIdSet = new Set(approvedLogs.map((log) => log.referenceId));
   }
 
-  const data = await prisma.enquiry.findMany({
+  const candidates = await prisma.enquiry.findMany({
     where: {
       branchId: parsedBranchId,
       customerId: parsedCustomerId,
       finYearId: parsedFinYearId,
-      orderEntries: {
-        none: {},
+      enquiryItems: {
+        some: {
+          orderItems: {
+            none: {},
+          },
+        },
       },
-      ...(hasApproval ? { id: { in: approvedEnquiryIds } } : {}),
     },
     select: {
       id: true,
@@ -774,9 +990,29 @@ async function getOrderEnquiryList(req) {
           name: true,
         },
       },
+      enquiryItems: {
+        select: {
+          id: true,
+          _count: {
+            select: {
+              orderItems: true,
+            },
+          },
+        },
+      },
     },
     orderBy: { id: "desc" },
   });
+
+  const data = candidates
+    .filter((enq) =>
+      (enq.enquiryItems || []).some((item) => {
+        const unconverted = (item._count?.orderItems ?? 0) === 0;
+        if (!unconverted) return false;
+        return hasApproval ? approvedItemIdSet.has(item.id) : true;
+      }),
+    )
+    .map(({ enquiryItems, ...rest }) => rest);
 
   return {
     statusCode: 0,
@@ -1015,22 +1251,26 @@ async function importEnquiries(body) {
 
 async function sendLayout(id, body) {
   const { userId } = body || {};
-  const enquiryId = parseInt(id);
+  const itemId = parseInt(id);
 
-  const existing = await prisma.enquiry.findUnique({
-    where: { id: enquiryId },
+  const existing = await prisma.enquiryItems.findUnique({
+    where: { id: itemId },
+    include: {
+      Enquiry: true,
+      StyleItem: { select: { name: true } },
+    },
   });
-  if (!existing) return NoRecordFound("Enquiry");
+  if (!existing || !existing.Enquiry) return NoRecordFound("Enquiry Item");
 
   const { module, hasApproval } = await getModuleApprovalSetup(
     REFERENCE_PAGE,
-    existing.branchId,
+    existing.Enquiry.branchId,
   );
 
   let data;
   await prisma.$transaction(async (tx) => {
-    data = await tx.enquiry.update({
-      where: { id: enquiryId },
+    data = await tx.enquiryItems.update({
+      where: { id: itemId },
       data: {
         sendLayoutApproval: true,
         sendLayoutById: userId ? parseInt(userId) : null,
@@ -1039,30 +1279,171 @@ async function sendLayout(id, body) {
     });
 
     await tx.approvalLog.deleteMany({
-      where: { referencePage: REFERENCE_PAGE, referenceId: enquiryId },
+      where: { referencePage: ITEM_REFERENCE_PAGE, referenceId: itemId },
     });
 
     if (hasApproval && module) {
       const includeClause = await buildIncludeForModule(module.id);
       const fullRecord = await tx.enquiry.findUnique({
-        where: { id: data.id },
+        where: { id: existing.Enquiry.id },
         include: includeClause,
       });
 
+      const refDocId =
+        existing.docId ||
+        `${existing.Enquiry.docId}/${(existing.itemOrder ?? 0) + 1}`;
+
       await createApprovalLog(
         tx,
-        existing.branchId,
+        existing.Enquiry.branchId,
         module.id,
-        data.id,
-        REFERENCE_PAGE,
+        itemId,
+        ITEM_REFERENCE_PAGE,
         fullRecord,
-        data.docId,
+        refDocId,
         userId,
       );
     }
   });
 
   return { statusCode: 0, data };
+}
+
+async function isApproverForItemLog(log, userId) {
+  if (!log?.approvalConfigId || !userId) return false;
+  const parsedUserId = parseInt(userId);
+  const config = await prisma.approvalConfig.findUnique({
+    where: { id: log.approvalConfigId },
+    include: {
+      approvalLevels: {
+        include: { LevelUsers: true },
+      },
+    },
+  });
+  if (!config) return false;
+  return (config.approvalLevels || []).some((lvl) =>
+    (lvl.LevelUsers || []).some((lu) => lu.userId === parsedUserId),
+  );
+}
+
+async function sendBackItem(id, body) {
+  const { userId, remarks } = body || {};
+  const itemId = parseInt(id);
+
+  if (!remarks || !String(remarks).trim()) {
+    return { statusCode: 1, message: "Remarks required for send back!" };
+  }
+
+  const existing = await prisma.enquiryItems.findUnique({
+    where: { id: itemId },
+    include: { _count: { select: { orderItems: true } } },
+  });
+  if (!existing) return NoRecordFound("Enquiry Item");
+
+  if ((existing._count?.orderItems ?? 0) > 0) {
+    return {
+      statusCode: 1,
+      message: "Cannot send back: item already converted to Order",
+    };
+  }
+
+  const log = await prisma.approvalLog.findFirst({
+    where: { referencePage: ITEM_REFERENCE_PAGE, referenceId: itemId },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (log) {
+    const authorised = await isApproverForItemLog(log, userId);
+    if (!authorised) {
+      return {
+        statusCode: 1,
+        message: "Not authorised to send back this item",
+      };
+    }
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.enquiryItems.update({
+      where: { id: itemId },
+      data: {
+        sendLayoutApproval: false,
+        sendLayoutById: null,
+        sendLayoutAt: null,
+      },
+    });
+
+    if (log) {
+      await tx.approvalLog.update({
+        where: { id: log.id },
+        data: {
+          status: "SEND_BACK",
+          remarks: String(remarks).trim(),
+        },
+      });
+    }
+  });
+
+  return { statusCode: 0, message: "Item sent back for review" };
+}
+
+async function revertApprovedItem(id, body) {
+  const { userId, remarks } = body || {};
+  const itemId = parseInt(id);
+
+  if (!remarks || !String(remarks).trim()) {
+    return { statusCode: 1, message: "Remarks required for revert!" };
+  }
+
+  const existing = await prisma.enquiryItems.findUnique({
+    where: { id: itemId },
+    include: { _count: { select: { orderItems: true } } },
+  });
+  if (!existing) return NoRecordFound("Enquiry Item");
+
+  if ((existing._count?.orderItems ?? 0) > 0) {
+    return {
+      statusCode: 1,
+      message: "Cannot revert: item already converted to Order",
+    };
+  }
+
+  const log = await prisma.approvalLog.findFirst({
+    where: { referencePage: ITEM_REFERENCE_PAGE, referenceId: itemId },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!log || log.status !== "APPROVED") {
+    return {
+      statusCode: 1,
+      message: "Only approved items can be reverted to pending",
+    };
+  }
+
+  const authorised = await isApproverForItemLog(log, userId);
+  if (!authorised) {
+    return {
+      statusCode: 1,
+      message: "Not authorised to revert this item",
+    };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.approvalLevelLog.deleteMany({
+      where: { approvalLogId: log.id },
+    });
+
+    await tx.approvalLog.update({
+      where: { id: log.id },
+      data: {
+        status: "PENDING",
+        currentLevel: 1,
+        approvedById: null,
+        approvedAt: null,
+        ...(remarks ? { remarks: String(remarks).trim() } : {}),
+      },
+    });
+  });
+
+  return { statusCode: 0, message: "Item reverted to pending approval" };
 }
 
 async function getDashboardSummary(req) {
@@ -1072,59 +1453,12 @@ async function getDashboardSummary(req) {
     ...(finYearId ? { finYearId: parseInt(finYearId) } : {}),
   };
 
-  const [total, sent, converted, sentIdsRows] = await Promise.all([
-    prisma.enquiry.count({ where: baseWhere }),
-    prisma.enquiry.count({
-      where: { ...baseWhere, sendLayoutApproval: true },
-    }),
-    prisma.enquiry.count({
-      where: { ...baseWhere, orderEntries: { some: {} } },
-    }),
-    prisma.enquiry.findMany({
-      where: { ...baseWhere, sendLayoutApproval: true },
-      select: { id: true },
-    }),
-  ]);
-
-  const sentIds = sentIdsRows.map((r) => r.id);
-  let pending = 0;
-  let approved = 0;
-  let rejected = 0;
-
-  if (sentIds.length > 0) {
-    const grouped = await prisma.approvalLog.groupBy({
-      by: ["status"],
-      where: {
-        referencePage: REFERENCE_PAGE,
-        referenceId: { in: sentIds },
-      },
-      _count: { _all: true },
-    });
-
-    let loggedCount = 0;
-    for (const row of grouped) {
-      const count = row._count._all;
-      loggedCount += count;
-      if (row.status === "APPROVED") approved += count;
-      else if (row.status === "REJECTED") rejected += count;
-      else if (row.status === "PENDING" || row.status === "NOTAPPROVED") {
-        pending += count;
-      }
-    }
-    if (sentIds.length > loggedCount) {
-      pending += sentIds.length - loggedCount;
-    }
-  }
+  const total = await prisma.enquiry.count({ where: baseWhere });
 
   return {
     statusCode: 0,
     data: {
       total,
-      sent,
-      pending,
-      approved,
-      rejected,
-      converted,
     },
   };
 }
@@ -1133,20 +1467,12 @@ async function getDashboardDetails(req) {
   const {
     branchId,
     finYearId,
-    type = "total",
     page = 1,
     limit = 20,
     searchDocId = "",
     searchDocDate = "",
     searchCustomer = "",
-    searchItem = "",
-    searchSentDate = "",
-    searchSentBy = "",
-    searchApprovedBy = "",
-    searchApprovedDate = "",
-    searchDays = "",
-    searchOrderNo = "",
-    searchOrderDate = "",
+    searchBuyer = "",
     searchStatus = "",
   } = req.query;
 
@@ -1154,98 +1480,17 @@ async function getDashboardDetails(req) {
   const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 20));
   const skip = (pageNum - 1) * limitNum;
 
-  const baseWhere = {
+  const whereClause = {
     ...(branchId ? { branchId: parseInt(branchId) } : {}),
     ...(finYearId ? { finYearId: parseInt(finYearId) } : {}),
-  };
-
-  let typeWhere = {};
-  if (type === "sent") {
-    typeWhere = { sendLayoutApproval: true };
-  } else if (type === "converted") {
-    typeWhere = { orderEntries: { some: {} } };
-  } else if (type === "approved" || type === "rejected" || type === "pending") {
-    const sentRows = await prisma.enquiry.findMany({
-      where: { ...baseWhere, sendLayoutApproval: true },
-      select: { id: true },
-    });
-    const sentIds = sentRows.map((r) => r.id);
-
-    if (sentIds.length === 0) {
-      return { statusCode: 0, data: [], totalCount: 0 };
-    }
-
-    if (type === "approved" || type === "rejected") {
-      const targetStatus = type === "approved" ? "APPROVED" : "REJECTED";
-      const logs = await prisma.approvalLog.findMany({
-        where: {
-          referencePage: REFERENCE_PAGE,
-          referenceId: { in: sentIds },
-          status: targetStatus,
-        },
-        select: { referenceId: true },
-      });
-      const matchedIds = logs.map((l) => l.referenceId);
-      if (matchedIds.length === 0) {
-        return { statusCode: 0, data: [], totalCount: 0 };
-      }
-      typeWhere = { id: { in: matchedIds } };
-    } else {
-      const logs = await prisma.approvalLog.findMany({
-        where: {
-          referencePage: REFERENCE_PAGE,
-          referenceId: { in: sentIds },
-        },
-        select: { referenceId: true, status: true },
-      });
-      const nonPendingSet = new Set(
-        logs
-          .filter((l) => l.status === "APPROVED" || l.status === "REJECTED")
-          .map((l) => l.referenceId),
-      );
-      const pendingIds = sentIds.filter((id) => !nonPendingSet.has(id));
-      if (pendingIds.length === 0) {
-        return { statusCode: 0, data: [], totalCount: 0 };
-      }
-      typeWhere = { id: { in: pendingIds } };
-    }
-  }
-
-  const whereClause = {
-    ...baseWhere,
-    ...typeWhere,
     ...(searchDocId
       ? { docId: { contains: searchDocId, mode: "insensitive" } }
       : {}),
     ...(searchCustomer
       ? { customer: { name: { contains: searchCustomer, mode: "insensitive" } } }
       : {}),
-    ...(searchSentBy
-      ? {
-          sendLayoutBy: {
-            username: { contains: searchSentBy, mode: "insensitive" },
-          },
-        }
-      : {}),
-    ...(searchItem
-      ? {
-          enquiryItems: {
-            some: {
-              StyleItem: {
-                name: { contains: searchItem, mode: "insensitive" },
-              },
-            },
-          },
-        }
-      : {}),
-    ...(searchOrderNo
-      ? {
-          orderEntries: {
-            some: {
-              docId: { contains: searchOrderNo, mode: "insensitive" },
-            },
-          },
-        }
+    ...(searchBuyer
+      ? { buyer: { name: { contains: searchBuyer, mode: "insensitive" } } }
       : {}),
   };
 
@@ -1254,36 +1499,17 @@ async function getDashboardDetails(req) {
     docId: true,
     docDate: true,
     createdAt: true,
-    sendLayoutApproval: true,
-    sendLayoutAt: true,
-    sendLayoutBy: { select: { username: true } },
     customer: { select: { name: true } },
+    buyer: { select: { name: true } },
     enquiryItems: {
       select: {
         id: true,
-        StyleItem: { select: { name: true } },
+        sendLayoutApproval: true,
       },
-      orderBy: { itemOrder: "asc" },
-    },
-    orderEntries: {
-      select: {
-        docId: true,
-        docDate: true,
-      },
-      orderBy: { id: "desc" },
-      take: 1,
     },
   };
 
-  const needsPostFilter = Boolean(
-    searchDocDate ||
-      searchSentDate ||
-      searchApprovedBy ||
-      searchApprovedDate ||
-      searchDays ||
-      searchOrderDate ||
-      searchStatus,
-  );
+  const needsPostFilter = Boolean(searchDocDate || searchStatus);
 
   let enquiries = [];
   let totalCount = 0;
@@ -1309,81 +1535,65 @@ async function getDashboardDetails(req) {
     });
   }
 
-  const enquiryIds = enquiries.map((e) => e.id);
+  const allItemIds = enquiries.flatMap((e) =>
+    (e.enquiryItems || []).map((i) => i.id),
+  );
   const approvalLogs =
-    enquiryIds.length > 0
+    allItemIds.length > 0
       ? await prisma.approvalLog.findMany({
           where: {
-            referencePage: REFERENCE_PAGE,
-            referenceId: { in: enquiryIds },
+            referencePage: ITEM_REFERENCE_PAGE,
+            referenceId: { in: allItemIds },
           },
           select: {
             referenceId: true,
             status: true,
-            approvedAt: true,
-            rejectedAt: true,
-            ApprovedBy: { select: { username: true } },
-            RejectedBy: { select: { username: true } },
           },
         })
       : [];
 
-  const logMap = approvalLogs.reduce((acc, log) => {
-    acc[log.referenceId] = log;
+  const logStatusMap = approvalLogs.reduce((acc, log) => {
+    acc[log.referenceId] = log.status;
     return acc;
   }, {});
 
   const formatDateStr = (val) => (val ? String(getDateFromDateTime(val)) : "");
 
+  const resolveEnquiryStatus = (items) => {
+    if (!items || items.length === 0) return "NOT SUBMITTED FOR APPROVAL";
+    let approved = 0;
+    let rejected = 0;
+    let notSent = 0;
+
+    for (const item of items) {
+      if (!item.sendLayoutApproval) {
+        notSent += 1;
+        continue;
+      }
+      const st = logStatusMap[item.id] || "PENDING";
+      if (st === "APPROVED") approved += 1;
+      else if (st === "REJECTED") rejected += 1;
+    }
+
+    const total = items.length;
+    if (notSent === total) return "NOT SUBMITTED FOR APPROVAL";
+    if (approved === total) return "APPROVED";
+    if (rejected === total) return "REJECTED";
+    if (approved > 0) return "PARTIALLY APPROVED";
+    return "PENDING";
+  };
+
   let formattedRows = enquiries.map((e) => {
-    const log = logMap[e.id] || null;
     const docDateRaw = e.docDate || e.createdAt;
-    const approvalStatus =
-      log?.status || (e.sendLayoutApproval ? "PENDING" : "NOT_SENT");
-    const isRejected = approvalStatus === "REJECTED";
-    const actionAt = isRejected ? log?.rejectedAt || null : log?.approvedAt || null;
-    const actionBy = isRejected
-      ? log?.RejectedBy?.username || "-"
-      : log?.ApprovedBy?.username || "-";
-    const sentAt = e.sendLayoutAt || null;
-    const approvedDays =
-      sentAt && actionAt
-        ? Math.max(
-            0,
-            Math.round(
-              (new Date(actionAt) - new Date(sentAt)) / (1000 * 60 * 60 * 24),
-            ),
-          )
-        : null;
-
-    const statusLabel =
-      approvalStatus === "APPROVED"
-        ? "Approved"
-        : approvalStatus === "REJECTED"
-          ? "Rejected"
-          : approvalStatus === "PENDING" || approvalStatus === "NOTAPPROVED"
-            ? "Pending"
-            : "Not Sent";
-
-    const itemNames = (e.enquiryItems || [])
-      .map((item) => item.StyleItem?.name)
-      .filter(Boolean);
+    const statusLabel = resolveEnquiryStatus(e.enquiryItems);
 
     return {
       id: e.id,
       docId: e.docId,
       docDate: formatDateStr(docDateRaw),
       customerName: e.customer?.name || "-",
-      items: itemNames.length > 0 ? itemNames : ["-"],
-      sendLayoutDate: formatDateStr(sentAt),
-      sendLayoutBy: e.sendLayoutBy?.username || "-",
-      approvedBy: actionBy,
-      approvedDate: formatDateStr(actionAt),
-      approvedDays,
-      approvalStatus,
+      buyerName: e.buyer?.name || "-",
       statusLabel,
-      orderDocId: e.orderEntries?.[0]?.docId || "-",
-      orderDocDate: formatDateStr(e.orderEntries?.[0]?.docDate),
     };
   });
 
@@ -1392,36 +1602,7 @@ async function getDashboardDetails(req) {
     formattedRows = formattedRows.filter((row) => {
       if (searchDocDate && !norm(row.docDate).includes(norm(searchDocDate)))
         return false;
-      if (
-        searchSentDate &&
-        !norm(row.sendLayoutDate).includes(norm(searchSentDate))
-      )
-        return false;
-      if (
-        searchStatus &&
-        !norm(row.statusLabel).includes(norm(searchStatus))
-      )
-        return false;
-      if (
-        searchApprovedBy &&
-        !norm(row.approvedBy).includes(norm(searchApprovedBy))
-      )
-        return false;
-      if (
-        searchApprovedDate &&
-        !norm(row.approvedDate).includes(norm(searchApprovedDate))
-      )
-        return false;
-      if (
-        searchDays &&
-        !norm(row.approvedDays ?? "").includes(norm(searchDays))
-      )
-        return false;
-      if (
-        searchOrderDate &&
-        !norm(row.orderDocDate).includes(norm(searchOrderDate))
-      )
-        return false;
+      if (searchStatus && row.statusLabel !== searchStatus) return false;
       return true;
     });
     totalCount = formattedRows.length;
@@ -1444,6 +1625,8 @@ export {
   getOrderEnquiryList,
   importEnquiries,
   sendLayout,
+  sendBackItem,
+  revertApprovedItem,
   getDashboardSummary,
   getDashboardDetails,
 };

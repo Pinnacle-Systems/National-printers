@@ -99,6 +99,22 @@ const EnquiryApi = createApi({
       }),
       invalidatesTags: ["enquiry"],
     }),
+    sendBackEnquiryItem: builder.mutation({
+      query: ({ id, userId, remarks }) => ({
+        url: `${ENQUIRY_API}/sendBack/${id}`,
+        method: "PUT",
+        body: { userId, remarks },
+      }),
+      invalidatesTags: ["enquiry"],
+    }),
+    revertEnquiryItemToPending: builder.mutation({
+      query: ({ id, userId, remarks }) => ({
+        url: `${ENQUIRY_API}/revertToPending/${id}`,
+        method: "PUT",
+        body: { userId, remarks },
+      }),
+      invalidatesTags: ["enquiry"],
+    }),
     getEnquiryDashboardSummary: builder.query({
       query: ({ params } = {}) => ({
         url: `${ENQUIRY_API}/dashboardSummary`,
@@ -134,6 +150,8 @@ export const {
   useDeleteEnquiryMutation,
   useImportEnquiriesMutation,
   useSendLayoutApprovalMutation,
+  useSendBackEnquiryItemMutation,
+  useRevertEnquiryItemToPendingMutation,
   useGetEnquiryDashboardSummaryQuery,
   useGetEnquiryDashboardDetailsQuery,
 } = EnquiryApi;

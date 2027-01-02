@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import secureLocalStorage from "react-secure-storage";
+import { DropdownWithModal } from "../../../Inputs/Reuseable";
+import { CountryMaster, StateMaster, CityMaster, CurrencyMaster } from "..";
 import { toast } from "react-toastify";
 import { Check, Power } from "lucide-react";
 import Swal from "sweetalert2";
@@ -15,7 +17,11 @@ import { statusDropdown } from "../../../Utils/DropdownData";
 import Modal from "../../../UiComponents/Modal";
 import { useFormKeyboardNavigation } from "../../../CustomHooks/useFormKeyboardNavigation";
 import { UserPermissions } from "../../../Utils/UserPermissions";
-import { dropDownListMergedObject } from "../../../Utils/contructObject";
+import {
+  dropDownListMergedObject,
+  dropDownListObject,
+  dropDownListObjectMultiple,
+} from "../../../Utils/contructObject";
 import {
   useAddBuyerMutation,
   useDeleteBuyerMutation,
@@ -153,22 +159,6 @@ export default function Form({
   const validateData = () => {
     if (!name.trim()) {
       Swal.fire({ text: "Buyer Name is required", icon: "warning" });
-      return false;
-    }
-    if (!countryId) {
-      Swal.fire({ text: "Country is required", icon: "warning" });
-      return false;
-    }
-    if (!stateId) {
-      Swal.fire({ text: "State is required", icon: "warning" });
-      return false;
-    }
-    if (!cityId) {
-      Swal.fire({ text: "City is required", icon: "warning" });
-      return false;
-    }
-    if (!currencyId) {
-      Swal.fire({ text: "Currency is required", icon: "warning" });
       return false;
     }
     return true;
@@ -351,7 +341,7 @@ export default function Form({
     {
       header: "Buyer Code",
       accessor: (item) => item?.code || "-",
-      className: "font-medium text-gray-700 text-left uppercase w-32",
+      className: "font-medium text-gray-700 text-left uppercase w-36",
     },
     {
       header: "Country",
@@ -386,18 +376,18 @@ export default function Form({
   ];
 
   const formBody = (
-    <div className="flex-1 p-3 overflow-y-auto">
+    <div className="flex-1 p-2 overflow-y-auto">
       <div
-        className="bg-white p-4 rounded-md border border-gray-200 space-y-4"
+        className="bg-white p-3 rounded-md border border-gray-200 space-y-2.5"
         ref={formRef}
       >
         {/* Buyer Section */}
         <div>
-          <h3 className="text-xs font-bold text-gray-700 uppercase tracking-wide border-b pb-1 mb-2.5">
+          <h3 className="text-[11px] font-bold text-gray-700 uppercase tracking-wide border-b pb-0.5 mb-1.5">
             Buyer
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="md:col-span-2">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+            <div className="md:col-span-3">
               <TextInputNew1
                 name="Buyer Name"
                 type="text"
@@ -424,11 +414,11 @@ export default function Form({
 
         {/* Address Section */}
         <div>
-          <h3 className="text-xs font-bold text-gray-700 uppercase tracking-wide border-b pb-1 mb-2.5">
+          <h3 className="text-[11px] font-bold text-gray-700 uppercase tracking-wide border-b pb-0.5 mb-1.5">
             Address
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="md:col-span-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+            <div className="md:col-span-2">
               <TextInputNew
                 name="Address"
                 type="text"
@@ -438,46 +428,55 @@ export default function Form({
               />
             </div>
             <div>
-              <DropdownInputNew
+              <DropdownWithModal
                 name="Country"
-                options={dropDownListMergedObject(
-                  activeCountries,
-                  "name",
-                  "id",
-                )}
+                options={dropDownListObject(activeCountries, "name", "id")}
+                masterName="COUNTRY MASTER"
                 value={countryId}
                 setValue={(val) => {
                   setCountryId(val);
                   setStateId("");
                   setCityId("");
                 }}
-                required={true}
                 readOnly={readOnly}
+                addNewLabel="+ Add New Country"
+                childComponent={CountryMaster}
+                addNewModalWidth="w-[45%] h-[50%]"
               />
             </div>
             <div>
-              <DropdownInputNew
+              <DropdownWithModal
                 name="State"
-                options={dropDownListMergedObject(filteredStates, "name", "id")}
+                options={dropDownListObjectMultiple(
+                  filteredStates,
+                  ["name", "country.name"],
+                  "id",
+                )}
+                masterName="STATE MASTER"
                 value={stateId}
                 setValue={(val) => {
                   setStateId(val);
                   setCityId("");
                 }}
-                required={true}
                 readOnly={readOnly || !countryId}
                 disabled={!countryId}
+                addNewLabel="+ Add New State"
+                childComponent={StateMaster}
+                addNewModalWidth="w-[45%] h-[55%]"
               />
             </div>
             <div>
-              <DropdownInputNew
+              <DropdownWithModal
                 name="City"
-                options={dropDownListMergedObject(filteredCities, "name", "id")}
+                options={dropDownListMergedObject(filteredCities)}
+                masterName="CITY MASTER"
                 value={cityId}
                 setValue={setCityId}
-                required={true}
                 readOnly={readOnly || !stateId}
                 disabled={!stateId}
+                addNewLabel="+ Add New City"
+                childComponent={CityMaster}
+                addNewModalWidth="w-[50%] h-[55%]"
               />
             </div>
             <div>
@@ -490,31 +489,30 @@ export default function Form({
               />
             </div>
             <div>
-              <DropdownInputNew
+              <DropdownWithModal
                 name="Currency"
-                options={dropDownListMergedObject(
-                  activeCurrencies,
-                  "name",
-                  "id",
-                )}
+                options={dropDownListObject(activeCurrencies, "name", "id")}
+                masterName="CURRENCY MASTER"
                 value={currencyId}
                 setValue={setCurrencyId}
-                required={true}
                 readOnly={readOnly}
+                addNewLabel="+ Add New Currency"
+                childComponent={CurrencyMaster}
+                addNewModalWidth="w-[40%] h-[50%]"
               />
             </div>
           </div>
-          <p className="text-[11px] text-gray-500 mt-1.5">
+          <p className="text-[10px] text-gray-500 mt-1">
             Countries, States and Cities are added under Masters &gt; Location.
           </p>
         </div>
 
         {/* Contact Section */}
         <div>
-          <h3 className="text-xs font-bold text-gray-700 uppercase tracking-wide border-b pb-1 mb-2.5">
+          <h3 className="text-[11px] font-bold text-gray-700 uppercase tracking-wide border-b pb-0.5 mb-1.5">
             Contact
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
             <div>
               <TextInputNew
                 name="Phone"
@@ -533,7 +531,7 @@ export default function Form({
                 readOnly={readOnly}
               />
             </div>
-            <div>
+            <div className="md:col-span-2">
               <TextInputNew
                 name="Email"
                 type="email"
@@ -560,7 +558,7 @@ export default function Form({
                 readOnly={readOnly}
               />
             </div>
-            <div>
+            <div className="md:col-span-2">
               <TextInputNew
                 name="Contact Email"
                 type="email"
@@ -578,20 +576,19 @@ export default function Form({
                 readOnly={readOnly}
               />
             </div>
+            <div className="flex items-end pb-0.5">
+              <ToggleButton
+                name="Status"
+                options={statusDropdown}
+                value={active}
+                setActive={setActive}
+                required={true}
+                readOnly={readOnly}
+                ref={toggleButtonRef}
+                onKeyDown={handlers.handleToggleKeyDown}
+              />
+            </div>
           </div>
-        </div>
-
-        <div className="pt-1">
-          <ToggleButton
-            name="Status"
-            options={statusDropdown}
-            value={active}
-            setActive={setActive}
-            required={true}
-            readOnly={readOnly}
-            ref={toggleButtonRef}
-            onKeyDown={handlers.handleToggleKeyDown}
-          />
         </div>
       </div>
     </div>
@@ -700,7 +697,7 @@ export default function Form({
         <Modal
           isOpen={form}
           form={form}
-          widthClass={"w-[72%] h-[82%]"}
+          widthClass={"w-[62%] h-[70%]"}
           onClose={() => {
             setForm(false);
             syncFormWithDb(undefined);

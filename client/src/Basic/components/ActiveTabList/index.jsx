@@ -22,6 +22,7 @@ import {
   ApprovalRuleModule,
   BankMaster,
   BuyerMaster,
+  CurrencyMaster,
   Dashboard,
 } from "..";
 
@@ -177,6 +178,7 @@ const ActiveTabList = () => {
     "SALES DELIVERY": <SalesDelivery />,
     "BANK MASTER": <BankMaster />,
     "BUYER MASTER": <BuyerMaster />,
+    "CURRENCY MASTER": <CurrencyMaster />,
   };
   const innerWidth = window.innerWidth;
   const itemsToShow = innerWidth / 130;

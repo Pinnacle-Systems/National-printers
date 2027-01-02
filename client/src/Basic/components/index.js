@@ -27,3 +27,4 @@ export { default as ApprovalRuleField } from "./ApprovalRuleField";
 export { default as ApprovalRuleModule } from "./ApprovalRuleModule";
 export { default as BankMaster } from "./BankMaster";
 export { default as BuyerMaster } from "./BuyerMaster";
+export { default as CurrencyMaster } from "./CurrencyMaster";
