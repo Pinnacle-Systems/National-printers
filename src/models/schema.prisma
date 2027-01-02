@@ -73,6 +73,7 @@ model Company {
   salesDeliveries     SalesDelivery[]
   currencies          Currency[]
   banks               Bank[]
+  buyers              Buyer[]
 }
 
 model Subscription {
@@ -326,6 +327,7 @@ model Country {
   active    Boolean @default(true)
   Company   Company @relation(fields: [companyId], references: [id])
   companyId Int
+  buyers    Buyer[]
 }
 
 model State {
@@ -337,6 +339,7 @@ model State {
   countryId Int
   city      City[]
   active    Boolean @default(true)
+  buyers    Buyer[]
 }
 
 model City {
@@ -351,6 +354,7 @@ model City {
   Party           Party[]
   PartyBranch     PartyBranch[]
   banks           Bank[]
+  buyers          Buyer[]
 }
 
 model Department {
@@ -2657,6 +2661,7 @@ model Currency {
   active         Boolean  @default(true)
 
   Ledger Ledger[]
+  buyers Buyer[]
 }
 
 model Bank {
@@ -2672,4 +2677,32 @@ model Bank {
   active           Boolean           @default(true)
   bankHolderName   String?
   proformaInvoices ProformaInvoice[]
+}
+
+model Buyer {
+  id             Int       @id @default(autoincrement())
+  name           String
+  code           String?   @unique
+  address        String?
+  country        Country?  @relation(fields: [countryId], references: [id])
+  countryId      Int?
+  state          State?    @relation(fields: [stateId], references: [id])
+  stateId        Int?
+  city           City?     @relation(fields: [cityId], references: [id])
+  cityId         Int?
+  zipCode        String?
+  currency       Currency? @relation(fields: [currencyId], references: [id])
+  currencyId     Int?
+  phone          String?
+  fax            String?
+  email          String?
+  contactPerson  String?
+  contactPhone   String?
+  contactEmail   String?
+  contactAddress String?
+  active         Boolean   @default(true)
+  Company        Company?  @relation(fields: [companyId], references: [id])
+  companyId      Int?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }

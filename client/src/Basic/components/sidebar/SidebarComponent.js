@@ -261,6 +261,13 @@ const SidebarComponent = ({
         className="w-[23px]  flex justify-center items-center bg-white border-2 border-white rounded shadow"
       />
     ),
+    "BUYER MASTER": (
+      <img
+        src={party}
+        alt="buyer"
+        className="w-[23px]  flex justify-center items-center bg-white border-2 border-white rounded shadow"
+      />
+    ),
     "TERMS & CONDTIONS MASTER": (
       <img
         src={Term}

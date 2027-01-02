@@ -46,6 +46,8 @@ import {
   DieMasterApi,
   MachineMasterApi,
   bankMasterApi,
+  buyerMasterApi,
+  currencyMasterApi,
 } from "./services";
 import paymentApi from "./services/PaymentService";
 import StyleMasterApi from "./services/StyleMasterService";
@@ -138,6 +140,8 @@ const commonReducers = {
   Packing: PackingApi.reducer,
   salesDelivery: SalesDeliveryApi.reducer,
   bankMaster: bankMasterApi.reducer,
+  buyerMaster: buyerMasterApi.reducer,
+  currencyMaster: currencyMasterApi.reducer,
 };
 const commonMiddleware = [
   countryMasterApi.middleware,
@@ -205,6 +209,8 @@ const commonMiddleware = [
   PackingApi.middleware,
   SalesDeliveryApi.middleware,
   bankMasterApi.middleware,
+  buyerMasterApi.middleware,
+  currencyMasterApi.middleware,
 ];
 
 const store = configureStore({
