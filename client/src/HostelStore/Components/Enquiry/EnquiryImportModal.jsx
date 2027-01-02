@@ -212,6 +212,13 @@ const EnquiryImportModal = ({
   const [partyQueueIndex, setPartyQueueIndex] = useState(0);
   const [itemQueueIndex, setItemQueueIndex] = useState(0);
   const [importResult, setImportResult] = useState(null);
+  const [importProgress, setImportProgress] = useState({
+    completed: 0,
+    total: 0,
+  });
+  const [previewPage, setPreviewPage] = useState(1);
+  const [resultPage, setResultPage] = useState(1);
+  const PAGE_SIZE = 50;
 
   const existingPartyMap = useMemo(() => {
     const map = {};
@@ -247,6 +254,9 @@ const EnquiryImportModal = ({
     setPartyQueueIndex(0);
     setItemQueueIndex(0);
     setImportResult(null);
+    setImportProgress({ completed: 0, total: 0 });
+    setPreviewPage(1);
+    setResultPage(1);
   };
 
   const handleClose = () => {
@@ -417,6 +427,8 @@ const EnquiryImportModal = ({
       setMissingItems(uniqueMissingItems);
       setPartyQueueIndex(0);
       setItemQueueIndex(0);
+      setPreviewPage(1);
+      setResultPage(1);
       setStep("preview");
     } catch (err) {
       Swal.fire({
@@ -429,39 +441,68 @@ const EnquiryImportModal = ({
 
   const executeImport = async (finalPartyMap, finalItemMap) => {
     setStep("importing");
-    try {
-      const enquiriesPayload = groups.map((group) => ({
-        dummyEnquiryNo: group.dummyEnquiryNo,
-        enquiryDate: group.enquiryDate,
-        customerName: group.customerName,
-        customerId: finalPartyMap[group.customerKey],
-        items: group.items.map((item) => ({
-          itemName: item.itemName,
-          styleItemId: finalItemMap[item.itemKey],
-        })),
-      }));
+    const enquiriesPayload = groups.map((group) => ({
+      dummyEnquiryNo: group.dummyEnquiryNo,
+      enquiryDate: group.enquiryDate,
+      customerName: group.customerName,
+      customerId: finalPartyMap[group.customerKey],
+      items: group.items.map((item) => ({
+        itemName: item.itemName,
+        styleItemId: finalItemMap[item.itemKey],
+      })),
+    }));
 
-      const res = await importEnquiries({
-        branchId,
-        finYearId,
-        userId,
-        enquiries: enquiriesPayload,
-      }).unwrap();
+    const BATCH_SIZE = 500;
+    const total = enquiriesPayload.length;
+    setImportProgress({ completed: 0, total });
+
+    let totalSuccess = 0;
+    let totalFailed = 0;
+    const allResults = [];
+
+    try {
+      for (let i = 0; i < total; i += BATCH_SIZE) {
+        const batch = enquiriesPayload.slice(i, i + BATCH_SIZE);
+        const res = await importEnquiries({
+          branchId,
+          finYearId,
+          userId,
+          enquiries: batch,
+        }).unwrap();
+
+        if (res?.statusCode === 1) {
+          Swal.fire({
+            icon: "error",
+            title: "Import Failed",
+            text: res?.message || "Could not import enquiries.",
+          });
+          setStep("preview");
+          return;
+        }
+
+        const data = res?.data || {};
+        totalSuccess += data.successCount || 0;
+        totalFailed += data.failedCount || 0;
+        if (Array.isArray(data.results)) {
+          allResults.push(...data.results);
+        }
+
+        setImportProgress({
+          completed: Math.min(i + batch.length, total),
+          total,
+        });
+      }
 
       invalidateItems();
       dispatchInvalidate();
 
-      if (res?.statusCode === 1) {
-        Swal.fire({
-          icon: "error",
-          title: "Import Failed",
-          text: res?.message || "Could not import enquiries.",
-        });
-        setStep("preview");
-        return;
-      }
-
-      setImportResult(res?.data || null);
+      setImportResult({
+        totalEnquiries: total,
+        successCount: totalSuccess,
+        failedCount: totalFailed,
+        results: allResults,
+      });
+      setResultPage(1);
       setStep("result");
     } catch (err) {
       Swal.fire({
@@ -736,18 +777,27 @@ const EnquiryImportModal = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {groups.map((group, idx) => {
-                      const partyExists = Boolean(
-                        resolvedPartyIds[group.customerKey],
-                      );
-                      return (
-                        <tr
-                          key={group.groupKey}
-                          className={
-                            idx % 2 === 0 ? "bg-white" : "bg-slate-50/70"
-                          }
-                        >
-                          <td className="p-2 border text-center">{idx + 1}</td>
+                    {groups
+                      .slice(
+                        (previewPage - 1) * PAGE_SIZE,
+                        previewPage * PAGE_SIZE,
+                      )
+                      .map((group, idx) => {
+                        const rowNumber =
+                          (previewPage - 1) * PAGE_SIZE + idx + 1;
+                        const partyExists = Boolean(
+                          resolvedPartyIds[group.customerKey],
+                        );
+                        return (
+                          <tr
+                            key={group.groupKey}
+                            className={
+                              idx % 2 === 0 ? "bg-white" : "bg-slate-50/70"
+                            }
+                          >
+                            <td className="p-2 border text-center">
+                              {rowNumber}
+                            </td>
                           <td className="p-2 border font-medium">
                             {group.dummyEnquiryNo}
                           </td>
@@ -806,6 +856,40 @@ const EnquiryImportModal = ({
                   </tbody>
                 </table>
               </div>
+
+              {groups.length > PAGE_SIZE && (
+                <div className="flex items-center justify-between text-xs text-gray-600 pt-1">
+                  <span>
+                    Showing {(previewPage - 1) * PAGE_SIZE + 1}–
+                    {Math.min(previewPage * PAGE_SIZE, groups.length)} of{" "}
+                    {groups.length}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={previewPage === 1}
+                      onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
+                      className="px-2 py-0.5 border rounded bg-white disabled:opacity-40"
+                    >
+                      Prev
+                    </button>
+                    <span>
+                      Page {previewPage} /{" "}
+                      {Math.ceil(groups.length / PAGE_SIZE)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        previewPage >= Math.ceil(groups.length / PAGE_SIZE)
+                      }
+                      onClick={() => setPreviewPage((p) => p + 1)}
+                      className="px-2 py-0.5 border rounded bg-white disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -813,8 +897,24 @@ const EnquiryImportModal = ({
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-700">
               <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
               <p className="text-sm font-semibold">
-                Creating enquiries sequentially...
+                Importing enquiries in batches... ({importProgress.completed} /{" "}
+                {importProgress.total})
               </p>
+              <div className="w-72 h-2 bg-gray-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-indigo-600 transition-all duration-300"
+                  style={{
+                    width: `${
+                      importProgress.total > 0
+                        ? Math.round(
+                            (importProgress.completed / importProgress.total) *
+                              100,
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
               <p className="text-xs text-gray-500">
                 Please keep this window open until import completes.
               </p>
@@ -850,7 +950,12 @@ const EnquiryImportModal = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {(importResult.results || []).map((res, idx) => (
+                    {(importResult.results || [])
+                      .slice(
+                        (resultPage - 1) * PAGE_SIZE,
+                        resultPage * PAGE_SIZE,
+                      )
+                      .map((res, idx) => (
                       <tr
                         key={idx}
                         className={
@@ -882,6 +987,44 @@ const EnquiryImportModal = ({
                   </tbody>
                 </table>
               </div>
+
+              {(importResult.results || []).length > PAGE_SIZE && (
+                <div className="flex items-center justify-between text-xs text-gray-600 pt-1">
+                  <span>
+                    Showing {(resultPage - 1) * PAGE_SIZE + 1}–
+                    {Math.min(
+                      resultPage * PAGE_SIZE,
+                      importResult.results.length,
+                    )}{" "}
+                    of {importResult.results.length}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={resultPage === 1}
+                      onClick={() => setResultPage((p) => Math.max(1, p - 1))}
+                      className="px-2 py-0.5 border rounded bg-white disabled:opacity-40"
+                    >
+                      Prev
+                    </button>
+                    <span>
+                      Page {resultPage} /{" "}
+                      {Math.ceil(importResult.results.length / PAGE_SIZE)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        resultPage >=
+                        Math.ceil(importResult.results.length / PAGE_SIZE)
+                      }
+                      onClick={() => setResultPage((p) => p + 1)}
+                      className="px-2 py-0.5 border rounded bg-white disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

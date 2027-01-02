@@ -38,7 +38,7 @@ const EnquiryReport = ({
     sessionStorage.getItem("sessionId") + "currentBranchId",
   );
 
-  const [dataPerPage] = useState("10");
+  const dataPerPage = Number(itemsPerPage) || 15;
   const [serachDocNo, setSerachDocNo] = useState("");
   const [searchDocDate, setSearchDocDate] = useState("");
   const [searchCustomer, setSearchCustomer] = useState("");
@@ -92,21 +92,19 @@ const EnquiryReport = ({
   });
 
   useEffect(() => {
-    if (allData?.totalCount) {
-      setTotalCount(allData?.totalCount);
-    }
-  }, [allData, isLoading, isFetching]);
+    setTotalCount(allData?.totalCount ?? 0);
+  }, [allData]);
 
   const isLoadingIndicator = isLoading || isFetching;
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const totalPages = Math?.ceil(allData?.data?.length / itemsPerPage);
-  const indexOfLastItem = currentPage * parseInt(10);
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const totalPages = Math.max(1, Math.ceil(totalCount / dataPerPage));
+  const indexOfFirstItem =
+    totalCount === 0 ? 0 : (currentPageNumber - 1) * dataPerPage + 1;
+  const indexOfLastItem = Math.min(currentPageNumber * dataPerPage, totalCount);
 
   const handlePageChange = (newPage) => {
     if (newPage >= 1 && newPage <= totalPages) {
-      setCurrentPage(newPage);
+      setCurrentPageNumber(newPage);
     }
   };
 
@@ -114,16 +112,15 @@ const EnquiryReport = ({
     return (
       <div className="h-10 w-full flex flex-col sm:flex-row justify-between items-center p-2 bg-white border-t border-gray-200 ">
         <div className="text-sm text-gray-600 mb-2 sm:mb-0">
-          Showing {indexOfFirstItem + 1} to{" "}
-          {Math.min(indexOfLastItem, allData?.data?.length)} of{" "}
-          {allData?.length} entries
+          Showing {indexOfFirstItem} to {indexOfLastItem} of {totalCount}{" "}
+          entries
         </div>
         <div className="flex gap-1">
           <button
-            onClick={() => handlePageChange(currentPage - 1)}
-            disabled={currentPage === 1}
+            onClick={() => handlePageChange(currentPageNumber - 1)}
+            disabled={currentPageNumber === 1}
             className={`px-3 py-1 rounded-md ${
-              currentPage === 1
+              currentPageNumber === 1
                 ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                 : "bg-white text-gray-600 hover:bg-gray-100"
             }`}
@@ -135,12 +132,12 @@ const EnquiryReport = ({
             let pageNum;
             if (totalPages <= 5) {
               pageNum = i + 1;
-            } else if (currentPage <= 3) {
+            } else if (currentPageNumber <= 3) {
               pageNum = i + 1;
-            } else if (currentPage >= totalPages - 2) {
+            } else if (currentPageNumber >= totalPages - 2) {
               pageNum = totalPages - 4 + i;
             } else {
-              pageNum = currentPage - 2 + i;
+              pageNum = currentPageNumber - 2 + i;
             }
 
             return (
@@ -148,7 +145,7 @@ const EnquiryReport = ({
                 key={pageNum}
                 onClick={() => handlePageChange(pageNum)}
                 className={`px-3 py-1 rounded-md ${
-                  currentPage === pageNum
+                  currentPageNumber === pageNum
                     ? "bg-indigo-800 text-white"
                     : "bg-white text-gray-600 hover:bg-gray-100"
                 }`}
@@ -158,15 +155,15 @@ const EnquiryReport = ({
             );
           })}
 
-          {totalPages > 5 && currentPage < totalPages - 2 && (
+          {totalPages > 5 && currentPageNumber < totalPages - 2 && (
             <span className="px-3 py-1">...</span>
           )}
 
-          {totalPages > 5 && currentPage < totalPages - 2 && (
+          {totalPages > 5 && currentPageNumber < totalPages - 2 && (
             <button
               onClick={() => handlePageChange(totalPages)}
               className={`px-3 py-1 rounded-md ${
-                currentPage === totalPages
+                currentPageNumber === totalPages
                   ? "bg-indigo-800 text-white"
                   : "bg-white text-gray-600 hover:bg-gray-100"
               }`}
@@ -176,10 +173,10 @@ const EnquiryReport = ({
           )}
 
           <button
-            onClick={() => handlePageChange(currentPage + 1)}
-            disabled={currentPage === totalPages}
+            onClick={() => handlePageChange(currentPageNumber + 1)}
+            disabled={currentPageNumber === totalPages}
             className={`px-3 py-1 rounded-md ${
-              currentPage === totalPages
+              currentPageNumber === totalPages
                 ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                 : "bg-white text-gray-600 hover:bg-gray-100"
             }`}
@@ -305,7 +302,9 @@ const EnquiryReport = ({
               actionType === "APPROVE" ? "text-green-700" : "text-red-700"
             }`}
           >
-            {actionType === "APPROVE" ? "✅ Approve Layout" : "❌ Reject Layout"}
+            {actionType === "APPROVE"
+              ? "✅ Approve Layout"
+              : "❌ Reject Layout"}
           </h2>
 
           <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs space-y-1.5">
@@ -498,11 +497,10 @@ const EnquiryReport = ({
           </div>
         </div>
       </Modal>
-      <div className="flex flex-col w-full h-[78Vh] overflow-auto">
-      <div className="h-[100vh] rounded-lg bg-[#F1F1F0] shadow-sm">
-        <div className="h-[68vh]">
-          <table className="">
-            <thead className="bg-gray-200 text-gray-800 ">
+      <div className="flex flex-col w-full h-[78vh] bg-[#F1F1F0] rounded-lg shadow-sm overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-auto bg-white">
+          <table className="w-full">
+            <thead className="bg-gray-200 text-gray-800 sticky top-0 z-10">
               <tr className="">
                 <th className=" px-1 py-1.5 font-medium text-[13px] text-gray-900 text-center w-12">
                   <div className="">S No</div>
@@ -523,7 +521,7 @@ const EnquiryReport = ({
                   <div>Order Date</div>
                 </th>
                 <th
-                  className="px-3 w-44 min-w-[176px] font-medium text-[13px] text-gray-900 text-center"
+                  className="px-3 w-48 min-w-[176px] font-medium text-[13px] text-gray-900 text-center"
                   rowSpan={2}
                 >
                   <div>Layout Status</div>
@@ -637,7 +635,9 @@ const EnquiryReport = ({
                         onClick?.(dataObj.id);
                       }}
                     >
-                      <td className="text-center ">{index + 1}</td>
+                      <td className="text-center ">
+                        {(currentPageNumber - 1) * dataPerPage + index + 1}
+                      </td>
                       <td className="py-1.5 text-center">{dataObj.docId} </td>
                       <td className="py-1.5 text-left">
                         {getDateFromDateTimeToDisplay(dataObj.docDate)}
@@ -654,32 +654,27 @@ const EnquiryReport = ({
                           ? getDateFromDateTimeToDisplay(dataObj.orderDocDate)
                           : "-"}
                       </td>
-                      <td className="py-1.5 px-2 w-44 min-w-[176px] text-center">
+                      <td className="py-1.5 px-1 w-48 min-w-[176px] text-center">
                         <div className="flex items-center justify-center gap-1.5">
-                          <div className="w-[110px] flex items-center justify-center">
-                            {(!dataObj.sendLayoutApproval ||
-                              dataObj?.approvalStatus?.status ===
-                                "REJECTED") && (
+                          <div className="w-[120px] flex items-center justify-center">
+                            {!dataObj.sendLayoutApproval ? (
                               <Tooltip title="Send Layout" arrow>
                                 <button
-                                  className="w-full text-indigo-600 flex items-center justify-center px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded text-[11px] font-medium gap-1 whitespace-nowrap"
+                                  className="w-full text-indigo-600 flex items-center justify-center px-1 py-0.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded text-[11px] font-medium gap-1 whitespace-nowrap"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleSendLayout(dataObj);
                                   }}
                                 >
                                   <FiSend size={12} />
-                                  <span>Send Layout</span>
+                                  <span>Send Layout Approval</span>
                                 </button>
                               </Tooltip>
+                            ) : (
+                              <ApprovalBadge
+                                approvalStatus={dataObj?.approvalStatus}
+                              />
                             )}
-                            {dataObj.sendLayoutApproval &&
-                              dataObj?.approvalStatus?.status !==
-                                "REJECTED" && (
-                                <ApprovalBadge
-                                  approvalStatus={dataObj?.approvalStatus}
-                                />
-                              )}
                           </div>
                           <div className="w-6 flex items-center justify-center">
                             {dataObj.sendLayoutApproval ? (
@@ -836,11 +831,10 @@ const EnquiryReport = ({
             )}
           </table>
         </div>
-        <div className="h-[10vh]">
+        <div className="shrink-0 mt-1 bg-white border-t border-gray-200">
           <Pagination />
         </div>
       </div>
-    </div>
     </>
   );
 };

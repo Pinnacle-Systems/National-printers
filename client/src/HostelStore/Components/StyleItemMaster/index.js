@@ -154,7 +154,7 @@ export default function Form({ onSuccess, defaultName = "" }) {
   };
 
   const validateData = (data) => {
-    if (data.name && data.itemGroupId && data?.uomId && data?.hsnId) {
+    if (data.name) {
       return true;
     }
     return false;
@@ -432,7 +432,6 @@ export default function Form({ onSuccess, defaultName = "" }) {
                   )}
                   value={itemGroupId}
                   setValue={setItemGroupId}
-                  required={true}
                   readOnly={readOnly}
                   className={`w-full`}
                   disabled={childRecord.current > 0}
@@ -453,7 +452,6 @@ export default function Form({ onSuccess, defaultName = "" }) {
                   )}
                   value={uomId}
                   setValue={setUomId}
-                  required={true}
                   readOnly={readOnly}
                   className={`w-full`}
                   disabled={childRecord.current > 0}
@@ -475,7 +473,6 @@ export default function Form({ onSuccess, defaultName = "" }) {
                   )}
                   value={hsnId}
                   setValue={setHsnId}
-                  required={true}
                   readOnly={readOnly}
                   className={`w-full`}
                   disabled={childRecord.current > 0}

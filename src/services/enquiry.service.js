@@ -148,123 +148,183 @@ async function get(req) {
     finYearDate?.endDateEndTime,
   );
 
-  let data = await prisma.enquiry.findMany({
-    where: {
-      branchId: branchId ? parseInt(branchId) : undefined,
-      AND: finYearDate
-        ? [
-            {
-              createdAt: {
-                gte: finYearDate.startDateStartTime,
-              },
-            },
-            {
-              createdAt: {
-                lte: finYearDate.endDateEndTime,
-              },
-            },
-          ]
-        : undefined,
-      docId: Boolean(serachDocNo)
-        ? {
-            contains: serachDocNo,
-          }
-        : undefined,
-      customer: {
-        name: searchCustomer ? { contains: searchCustomer } : undefined,
-      },
-      ...(searchOrderNo
-        ? {
-            orderEntries: {
-              some: {
-                docId: { contains: searchOrderNo },
-              },
-            },
-          }
-        : {}),
-    },
-    include: {
-      customer: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-      sendLayoutBy: {
-        select: {
-          id: true,
-          username: true,
-        },
-      },
-      orderEntries: {
-        select: {
-          id: true,
-          docId: true,
-          docDate: true,
-        },
-        orderBy: {
-          id: "desc",
-        },
-        take: 1,
-      },
-      _count: {
-        select: {
-          orderEntries: true,
-        },
-      },
-    },
-    orderBy: {
-      id: "desc",
-    },
-  });
+  const isPaginated = pagination === true || pagination === "true";
+  const page = Math.max(1, parseInt(pageNumber) || 1);
+  const limit = Math.max(1, parseInt(dataPerPage) || 15);
+  const skip = (page - 1) * limit;
 
-  if (searchDocDate) {
-    data = data?.filter((item) =>
-      String(getDateFromDateTime(item.createdAt)).includes(searchDocDate),
-    );
-  }
-  if (searchOrderDate) {
-    data = data?.filter((item) =>
-      item.orderEntries?.[0]?.docDate
-        ? String(getDateFromDateTime(item.orderEntries[0].docDate)).includes(
-            searchOrderDate,
-          )
-        : false,
-    );
-  }
+  const whereClause = {
+    branchId: branchId ? parseInt(branchId) : undefined,
+    AND: finYearDate
+      ? [
+          {
+            createdAt: {
+              gte: finYearDate.startDateStartTime,
+            },
+          },
+          {
+            createdAt: {
+              lte: finYearDate.endDateEndTime,
+            },
+          },
+        ]
+      : undefined,
+    docId: Boolean(serachDocNo)
+      ? {
+          contains: serachDocNo,
+          mode: "insensitive",
+        }
+      : undefined,
+    customer: searchCustomer
+      ? {
+          name: {
+            contains: searchCustomer,
+            mode: "insensitive",
+          },
+        }
+      : undefined,
+    ...(searchOrderNo
+      ? {
+          orderEntries: {
+            some: {
+              docId: {
+                contains: searchOrderNo,
+                mode: "insensitive",
+              },
+            },
+          },
+        }
+      : {}),
+  };
 
-  const totalCount = data.length;
+  const enquiryInclude = {
+    customer: {
+      select: {
+        id: true,
+        name: true,
+      },
+    },
+    sendLayoutBy: {
+      select: {
+        id: true,
+        username: true,
+      },
+    },
+    orderEntries: {
+      select: {
+        id: true,
+        docId: true,
+        docDate: true,
+      },
+      orderBy: {
+        id: "desc",
+      },
+      take: 1,
+    },
+    _count: {
+      select: {
+        orderEntries: true,
+      },
+    },
+  };
+
+  let data = [];
+  let totalCount = 0;
+
+  if (searchDocDate || searchOrderDate) {
+    const candidates = await prisma.enquiry.findMany({
+      where: whereClause,
+      select: {
+        id: true,
+        docDate: true,
+        createdAt: true,
+        orderEntries: {
+          select: { docDate: true },
+          orderBy: { id: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { id: "desc" },
+    });
+
+    const filteredIds = candidates
+      .filter((item) => {
+        const docDateStr = String(
+          getDateFromDateTime(item.docDate || item.createdAt),
+        );
+        const orderDateStr = item.orderEntries?.[0]?.docDate
+          ? String(getDateFromDateTime(item.orderEntries[0].docDate))
+          : "";
+        const matchDocDate = searchDocDate
+          ? docDateStr.includes(searchDocDate)
+          : true;
+        const matchOrderDate = searchOrderDate
+          ? orderDateStr.includes(searchOrderDate)
+          : true;
+        return matchDocDate && matchOrderDate;
+      })
+      .map((item) => item.id);
+
+    totalCount = filteredIds.length;
+    const pagedIds = isPaginated
+      ? filteredIds.slice(skip, skip + limit)
+      : filteredIds;
+
+    data =
+      pagedIds.length > 0
+        ? await prisma.enquiry.findMany({
+            where: { id: { in: pagedIds } },
+            include: enquiryInclude,
+            orderBy: { id: "desc" },
+          })
+        : [];
+  } else {
+    const [countResult, rowsResult] = await Promise.all([
+      prisma.enquiry.count({ where: whereClause }),
+      prisma.enquiry.findMany({
+        where: whereClause,
+        include: enquiryInclude,
+        orderBy: { id: "desc" },
+        ...(isPaginated ? { skip, take: limit } : {}),
+      }),
+    ]);
+    totalCount = countResult;
+    data = rowsResult;
+  }
 
   const { module, hasApproval } = await getModuleApprovalSetup(
     REFERENCE_PAGE,
     branchId,
   );
   const enquiryIds = data.map((e) => e.id);
-  const approvalLogs = await prisma.approvalLog.findMany({
-    where: { referencePage: REFERENCE_PAGE, referenceId: { in: enquiryIds } },
-    select: {
-      id: true,
-      referenceId: true,
-      status: true,
-      remarks: true,
-      currentLevel: true,
-      createdAt: true,
-      approvedAt: true,
-      rejectedAt: true,
-      ApprovedBy: { select: { id: true, username: true } },
-      RejectedBy: { select: { id: true, username: true } },
-      LevelLogs: {
-        select: {
-          action: true,
-          levelNo: true,
-          userId: true,
-          createdAt: true,
-          User: { select: { id: true, username: true } },
-        },
-        orderBy: { createdAt: "asc" },
-      },
-    },
-  });
+  const approvalLogs =
+    enquiryIds.length > 0
+      ? await prisma.approvalLog.findMany({
+          where: { referencePage: REFERENCE_PAGE, referenceId: { in: enquiryIds } },
+          select: {
+            id: true,
+            referenceId: true,
+            status: true,
+            remarks: true,
+            currentLevel: true,
+            createdAt: true,
+            approvedAt: true,
+            rejectedAt: true,
+            ApprovedBy: { select: { id: true, username: true } },
+            RejectedBy: { select: { id: true, username: true } },
+            LevelLogs: {
+              select: {
+                action: true,
+                levelNo: true,
+                userId: true,
+                createdAt: true,
+                User: { select: { id: true, username: true } },
+              },
+              orderBy: { createdAt: "asc" },
+            },
+          },
+        })
+      : [];
 
   const approvalLogMap = approvalLogs.reduce((acc, log) => {
     acc[log.referenceId] = log;
@@ -328,13 +388,6 @@ async function get(req) {
       approvalStatus,
     };
   });
-
-  if (pagination) {
-    resolvedData = resolvedData.slice(
-      (pageNumber - 1) * parseInt(dataPerPage),
-      pageNumber * parseInt(dataPerPage),
-    );
-  }
 
   return {
     statusCode: 0,
@@ -742,6 +795,10 @@ async function importEnquiries(body) {
   }
 
   const toId = (val) => (val ? parseInt(val) : null);
+  const parsedBranchId = toId(branchId);
+  const parsedFinYearId = toId(finYearId);
+  const parsedUserId = toId(userId);
+
   const finYearDate = await getFinYearStartTimeEndTime(finYearId);
   const shortCode = finYearDate
     ? getYearShortCodeForFinYear(
@@ -750,6 +807,52 @@ async function importEnquiries(body) {
       )
     : "";
 
+  // Pre-fetch branch and highest existing docId sequence ONCE
+  const branchObj = await getTableRecordWithId(parsedBranchId, "branch");
+  const existingDocs = await prisma.enquiry.findMany({
+    select: { docId: true },
+    where: {
+      branchId: parsedBranchId,
+      AND:
+        finYearDate?.startDateStartTime && finYearDate?.endDateEndTime
+          ? [
+              { createdAt: { gte: finYearDate.startDateStartTime } },
+              { createdAt: { lte: finYearDate.endDateEndTime } },
+            ]
+          : undefined,
+    },
+  });
+
+  let maxSeq = 0;
+  for (const rec of existingDocs) {
+    if (!rec.docId || rec.docId === "Draft Save") continue;
+    const seq = Number(rec.docId.split("/").pop());
+    if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+  }
+
+  // Pre-fetch ALL referenced StyleItems in a single query
+  const allItemIds = new Set();
+  for (const entry of enquiries) {
+    const rawItems = Array.isArray(entry?.items) ? entry.items : [];
+    for (const item of rawItems) {
+      const styleItemId = toId(item?.styleItemId);
+      if (styleItemId) allItemIds.add(styleItemId);
+    }
+  }
+
+  const styleItemsFromDb =
+    allItemIds.size > 0
+      ? await prisma.styleItem.findMany({
+          where: { id: { in: Array.from(allItemIds) } },
+          select: { id: true, itemGroupId: true, uomId: true, hsnId: true },
+        })
+      : [];
+  const styleItemMap = new Map(
+    styleItemsFromDb.map((item) => [item.id, item]),
+  );
+
+  // Validate and prepare all records in memory
+  const validRecords = [];
   const results = [];
   let successCount = 0;
   let failedCount = 0;
@@ -778,14 +881,6 @@ async function importEnquiries(body) {
         throw new Error("At least one valid item is required.");
       }
 
-      const styleItemsFromDb = await prisma.styleItem.findMany({
-        where: { id: { in: uniqueItemIds } },
-        select: { id: true, itemGroupId: true, uomId: true, hsnId: true },
-      });
-      const styleItemMap = new Map(
-        styleItemsFromDb.map((item) => [item.id, item]),
-      );
-
       const enquiryItemsData = uniqueItemIds.map((styleItemId, idx) => {
         const dbItem = styleItemMap.get(styleItemId);
         if (!dbItem) {
@@ -805,40 +900,21 @@ async function importEnquiries(body) {
         : new Date();
       const safeDate = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
 
-      let createdEnquiry;
-      await prisma.$transaction(async (tx) => {
-        const newDocId = await getNextDocId(
-          branchId,
-          shortCode,
-          finYearDate?.startDateStartTime,
-          finYearDate?.endDateEndTime,
-        );
-        createdEnquiry = await tx.enquiry.create({
-          data: {
-            docId: newDocId,
-            docDate: safeDate,
-            userDate: safeDate,
-            createdById: toId(userId),
-            branchId: toId(branchId),
-            customerId,
-            finYearId: toId(finYearId),
-            enquiryItems: {
-              create: enquiryItemsData,
-            },
-          },
-          select: { id: true, docId: true },
-        });
-      });
+      maxSeq += 1;
+      const newDocId = `${branchObj.branchCode}/${shortCode}/ENQ/${maxSeq}`;
 
-      successCount += 1;
-      results.push({
+      validRecords.push({
         dummyEnquiryNo,
-        status: "success",
-        enquiryId: createdEnquiry.id,
-        docId: createdEnquiry.docId,
         enquiryDate: entry?.enquiryDate || "",
         customerName: entry?.customerName || "",
-        itemCount: enquiryItemsData.length,
+        docId: newDocId,
+        docDate: safeDate,
+        userDate: safeDate,
+        createdById: parsedUserId,
+        branchId: parsedBranchId,
+        customerId,
+        finYearId: parsedFinYearId,
+        items: enquiryItemsData,
       });
     } catch (error) {
       failedCount += 1;
@@ -850,6 +926,79 @@ async function importEnquiries(body) {
         itemCount: Array.isArray(entry?.items) ? entry.items.length : 0,
         error: error.message,
       });
+    }
+  }
+
+  // Insert in chunks of 250 using createManyAndReturn + createMany
+  const CHUNK_SIZE = 250;
+  for (let start = 0; start < validRecords.length; start += CHUNK_SIZE) {
+    const chunk = validRecords.slice(start, start + CHUNK_SIZE);
+    try {
+      const createdEnquiries = await prisma.$transaction(
+        async (tx) => {
+          const inserted = await tx.enquiry.createManyAndReturn({
+            data: chunk.map((r) => ({
+              docId: r.docId,
+              docDate: r.docDate,
+              userDate: r.userDate,
+              createdById: r.createdById,
+              branchId: r.branchId,
+              customerId: r.customerId,
+              finYearId: r.finYearId,
+            })),
+            select: { id: true, docId: true },
+          });
+
+          const docIdToId = new Map(inserted.map((e) => [e.docId, e.id]));
+          const allChunkItems = [];
+          for (const rec of chunk) {
+            const enquiryId = docIdToId.get(rec.docId);
+            if (!enquiryId) continue;
+            for (const item of rec.items) {
+              allChunkItems.push({
+                enquiryId,
+                styleItemId: item.styleItemId,
+                itemGroupId: item.itemGroupId,
+                uomId: item.uomId,
+                hsnId: item.hsnId,
+                itemOrder: item.itemOrder,
+              });
+            }
+          }
+
+          if (allChunkItems.length > 0) {
+            await tx.enquiryItems.createMany({ data: allChunkItems });
+          }
+
+          return docIdToId;
+        },
+        { timeout: 60000 },
+      );
+
+      for (const rec of chunk) {
+        successCount += 1;
+        results.push({
+          dummyEnquiryNo: rec.dummyEnquiryNo,
+          status: "success",
+          enquiryId: createdEnquiries.get(rec.docId),
+          docId: rec.docId,
+          enquiryDate: rec.enquiryDate,
+          customerName: rec.customerName,
+          itemCount: rec.items.length,
+        });
+      }
+    } catch (error) {
+      for (const rec of chunk) {
+        failedCount += 1;
+        results.push({
+          dummyEnquiryNo: rec.dummyEnquiryNo,
+          status: "failed",
+          enquiryDate: rec.enquiryDate,
+          customerName: rec.customerName,
+          itemCount: rec.items.length,
+          error: error.message,
+        });
+      }
     }
   }
 
@@ -916,6 +1065,376 @@ async function sendLayout(id, body) {
   return { statusCode: 0, data };
 }
 
+async function getDashboardSummary(req) {
+  const { branchId, finYearId } = req.query;
+  const baseWhere = {
+    ...(branchId ? { branchId: parseInt(branchId) } : {}),
+    ...(finYearId ? { finYearId: parseInt(finYearId) } : {}),
+  };
+
+  const [total, sent, converted, sentIdsRows] = await Promise.all([
+    prisma.enquiry.count({ where: baseWhere }),
+    prisma.enquiry.count({
+      where: { ...baseWhere, sendLayoutApproval: true },
+    }),
+    prisma.enquiry.count({
+      where: { ...baseWhere, orderEntries: { some: {} } },
+    }),
+    prisma.enquiry.findMany({
+      where: { ...baseWhere, sendLayoutApproval: true },
+      select: { id: true },
+    }),
+  ]);
+
+  const sentIds = sentIdsRows.map((r) => r.id);
+  let pending = 0;
+  let approved = 0;
+  let rejected = 0;
+
+  if (sentIds.length > 0) {
+    const grouped = await prisma.approvalLog.groupBy({
+      by: ["status"],
+      where: {
+        referencePage: REFERENCE_PAGE,
+        referenceId: { in: sentIds },
+      },
+      _count: { _all: true },
+    });
+
+    let loggedCount = 0;
+    for (const row of grouped) {
+      const count = row._count._all;
+      loggedCount += count;
+      if (row.status === "APPROVED") approved += count;
+      else if (row.status === "REJECTED") rejected += count;
+      else if (row.status === "PENDING" || row.status === "NOTAPPROVED") {
+        pending += count;
+      }
+    }
+    if (sentIds.length > loggedCount) {
+      pending += sentIds.length - loggedCount;
+    }
+  }
+
+  return {
+    statusCode: 0,
+    data: {
+      total,
+      sent,
+      pending,
+      approved,
+      rejected,
+      converted,
+    },
+  };
+}
+
+async function getDashboardDetails(req) {
+  const {
+    branchId,
+    finYearId,
+    type = "total",
+    page = 1,
+    limit = 20,
+    searchDocId = "",
+    searchDocDate = "",
+    searchCustomer = "",
+    searchItem = "",
+    searchSentDate = "",
+    searchSentBy = "",
+    searchApprovedBy = "",
+    searchApprovedDate = "",
+    searchDays = "",
+    searchOrderNo = "",
+    searchOrderDate = "",
+    searchStatus = "",
+  } = req.query;
+
+  const pageNum = Math.max(1, parseInt(page) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 20));
+  const skip = (pageNum - 1) * limitNum;
+
+  const baseWhere = {
+    ...(branchId ? { branchId: parseInt(branchId) } : {}),
+    ...(finYearId ? { finYearId: parseInt(finYearId) } : {}),
+  };
+
+  let typeWhere = {};
+  if (type === "sent") {
+    typeWhere = { sendLayoutApproval: true };
+  } else if (type === "converted") {
+    typeWhere = { orderEntries: { some: {} } };
+  } else if (type === "approved" || type === "rejected" || type === "pending") {
+    const sentRows = await prisma.enquiry.findMany({
+      where: { ...baseWhere, sendLayoutApproval: true },
+      select: { id: true },
+    });
+    const sentIds = sentRows.map((r) => r.id);
+
+    if (sentIds.length === 0) {
+      return { statusCode: 0, data: [], totalCount: 0 };
+    }
+
+    if (type === "approved" || type === "rejected") {
+      const targetStatus = type === "approved" ? "APPROVED" : "REJECTED";
+      const logs = await prisma.approvalLog.findMany({
+        where: {
+          referencePage: REFERENCE_PAGE,
+          referenceId: { in: sentIds },
+          status: targetStatus,
+        },
+        select: { referenceId: true },
+      });
+      const matchedIds = logs.map((l) => l.referenceId);
+      if (matchedIds.length === 0) {
+        return { statusCode: 0, data: [], totalCount: 0 };
+      }
+      typeWhere = { id: { in: matchedIds } };
+    } else {
+      const logs = await prisma.approvalLog.findMany({
+        where: {
+          referencePage: REFERENCE_PAGE,
+          referenceId: { in: sentIds },
+        },
+        select: { referenceId: true, status: true },
+      });
+      const nonPendingSet = new Set(
+        logs
+          .filter((l) => l.status === "APPROVED" || l.status === "REJECTED")
+          .map((l) => l.referenceId),
+      );
+      const pendingIds = sentIds.filter((id) => !nonPendingSet.has(id));
+      if (pendingIds.length === 0) {
+        return { statusCode: 0, data: [], totalCount: 0 };
+      }
+      typeWhere = { id: { in: pendingIds } };
+    }
+  }
+
+  const whereClause = {
+    ...baseWhere,
+    ...typeWhere,
+    ...(searchDocId
+      ? { docId: { contains: searchDocId, mode: "insensitive" } }
+      : {}),
+    ...(searchCustomer
+      ? { customer: { name: { contains: searchCustomer, mode: "insensitive" } } }
+      : {}),
+    ...(searchSentBy
+      ? {
+          sendLayoutBy: {
+            username: { contains: searchSentBy, mode: "insensitive" },
+          },
+        }
+      : {}),
+    ...(searchItem
+      ? {
+          enquiryItems: {
+            some: {
+              StyleItem: {
+                name: { contains: searchItem, mode: "insensitive" },
+              },
+            },
+          },
+        }
+      : {}),
+    ...(searchOrderNo
+      ? {
+          orderEntries: {
+            some: {
+              docId: { contains: searchOrderNo, mode: "insensitive" },
+            },
+          },
+        }
+      : {}),
+  };
+
+  const detailSelect = {
+    id: true,
+    docId: true,
+    docDate: true,
+    createdAt: true,
+    sendLayoutApproval: true,
+    sendLayoutAt: true,
+    sendLayoutBy: { select: { username: true } },
+    customer: { select: { name: true } },
+    enquiryItems: {
+      select: {
+        id: true,
+        StyleItem: { select: { name: true } },
+      },
+      orderBy: { itemOrder: "asc" },
+    },
+    orderEntries: {
+      select: {
+        docId: true,
+        docDate: true,
+      },
+      orderBy: { id: "desc" },
+      take: 1,
+    },
+  };
+
+  const needsPostFilter = Boolean(
+    searchDocDate ||
+      searchSentDate ||
+      searchApprovedBy ||
+      searchApprovedDate ||
+      searchDays ||
+      searchOrderDate ||
+      searchStatus,
+  );
+
+  let enquiries = [];
+  let totalCount = 0;
+
+  if (!needsPostFilter) {
+    const [countRes, rowsRes] = await Promise.all([
+      prisma.enquiry.count({ where: whereClause }),
+      prisma.enquiry.findMany({
+        where: whereClause,
+        select: detailSelect,
+        orderBy: { id: "desc" },
+        skip,
+        take: limitNum,
+      }),
+    ]);
+    totalCount = countRes;
+    enquiries = rowsRes;
+  } else {
+    enquiries = await prisma.enquiry.findMany({
+      where: whereClause,
+      select: detailSelect,
+      orderBy: { id: "desc" },
+    });
+  }
+
+  const enquiryIds = enquiries.map((e) => e.id);
+  const approvalLogs =
+    enquiryIds.length > 0
+      ? await prisma.approvalLog.findMany({
+          where: {
+            referencePage: REFERENCE_PAGE,
+            referenceId: { in: enquiryIds },
+          },
+          select: {
+            referenceId: true,
+            status: true,
+            approvedAt: true,
+            rejectedAt: true,
+            ApprovedBy: { select: { username: true } },
+            RejectedBy: { select: { username: true } },
+          },
+        })
+      : [];
+
+  const logMap = approvalLogs.reduce((acc, log) => {
+    acc[log.referenceId] = log;
+    return acc;
+  }, {});
+
+  const formatDateStr = (val) => (val ? String(getDateFromDateTime(val)) : "");
+
+  let formattedRows = enquiries.map((e) => {
+    const log = logMap[e.id] || null;
+    const docDateRaw = e.docDate || e.createdAt;
+    const approvalStatus =
+      log?.status || (e.sendLayoutApproval ? "PENDING" : "NOT_SENT");
+    const isRejected = approvalStatus === "REJECTED";
+    const actionAt = isRejected ? log?.rejectedAt || null : log?.approvedAt || null;
+    const actionBy = isRejected
+      ? log?.RejectedBy?.username || "-"
+      : log?.ApprovedBy?.username || "-";
+    const sentAt = e.sendLayoutAt || null;
+    const approvedDays =
+      sentAt && actionAt
+        ? Math.max(
+            0,
+            Math.round(
+              (new Date(actionAt) - new Date(sentAt)) / (1000 * 60 * 60 * 24),
+            ),
+          )
+        : null;
+
+    const statusLabel =
+      approvalStatus === "APPROVED"
+        ? "Approved"
+        : approvalStatus === "REJECTED"
+          ? "Rejected"
+          : approvalStatus === "PENDING" || approvalStatus === "NOTAPPROVED"
+            ? "Pending"
+            : "Not Sent";
+
+    const itemNames = (e.enquiryItems || [])
+      .map((item) => item.StyleItem?.name)
+      .filter(Boolean);
+
+    return {
+      id: e.id,
+      docId: e.docId,
+      docDate: formatDateStr(docDateRaw),
+      customerName: e.customer?.name || "-",
+      items: itemNames.length > 0 ? itemNames : ["-"],
+      sendLayoutDate: formatDateStr(sentAt),
+      sendLayoutBy: e.sendLayoutBy?.username || "-",
+      approvedBy: actionBy,
+      approvedDate: formatDateStr(actionAt),
+      approvedDays,
+      approvalStatus,
+      statusLabel,
+      orderDocId: e.orderEntries?.[0]?.docId || "-",
+      orderDocDate: formatDateStr(e.orderEntries?.[0]?.docDate),
+    };
+  });
+
+  if (needsPostFilter) {
+    const norm = (v) => String(v ?? "").toLowerCase();
+    formattedRows = formattedRows.filter((row) => {
+      if (searchDocDate && !norm(row.docDate).includes(norm(searchDocDate)))
+        return false;
+      if (
+        searchSentDate &&
+        !norm(row.sendLayoutDate).includes(norm(searchSentDate))
+      )
+        return false;
+      if (
+        searchStatus &&
+        !norm(row.statusLabel).includes(norm(searchStatus))
+      )
+        return false;
+      if (
+        searchApprovedBy &&
+        !norm(row.approvedBy).includes(norm(searchApprovedBy))
+      )
+        return false;
+      if (
+        searchApprovedDate &&
+        !norm(row.approvedDate).includes(norm(searchApprovedDate))
+      )
+        return false;
+      if (
+        searchDays &&
+        !norm(row.approvedDays ?? "").includes(norm(searchDays))
+      )
+        return false;
+      if (
+        searchOrderDate &&
+        !norm(row.orderDocDate).includes(norm(searchOrderDate))
+      )
+        return false;
+      return true;
+    });
+    totalCount = formattedRows.length;
+    formattedRows = formattedRows.slice(skip, skip + limitNum);
+  }
+
+  return {
+    statusCode: 0,
+    data: formattedRows,
+    totalCount,
+  };
+}
+
 export {
   get,
   getOne,
@@ -925,4 +1444,6 @@ export {
   getOrderEnquiryList,
   importEnquiries,
   sendLayout,
+  getDashboardSummary,
+  getDashboardDetails,
 };
