@@ -40,12 +40,13 @@ export default function Form({
   editId,
   deleteId,
   deleteLabel,
+  defaultName,
 } = {}) {
   const [form, setForm] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const [id, setId] = useState(editId || deleteId || "");
 
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName || "");
   const [code, setCode] = useState("");
   const [address, setAddress] = useState("");
   const [countryId, setCountryId] = useState("");
@@ -93,8 +94,9 @@ export default function Form({
   const [updateData] = useUpdateBuyerMutation();
   const [removeData] = useDeleteBuyerMutation();
 
-  const syncFormWithDb = useCallback((data) => {
-    setName(data?.name || "");
+  const syncFormWithDb = useCallback(
+    (data) => {
+      setName(data?.name || defaultName || "");
     setCode(data?.code || "");
     setAddress(data?.address || "");
     setCountryId(data?.countryId ? String(data.countryId) : "");
@@ -111,7 +113,7 @@ export default function Form({
     setContactAddress(data?.contactAddress || "");
     setActive(data?.active ?? true);
     childRecord.current = data?.childRecord ? data.childRecord : 0;
-  }, []);
+  }, [defaultName]);
 
   useEffect(() => {
     if (singleData?.data) {

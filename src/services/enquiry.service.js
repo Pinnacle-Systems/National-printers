@@ -1149,6 +1149,7 @@ async function importEnquiries(body) {
         createdById: parsedUserId,
         branchId: parsedBranchId,
         customerId,
+        buyerId: toId(entry?.buyerId),
         finYearId: parsedFinYearId,
         items: enquiryItemsData,
       });
@@ -1180,6 +1181,7 @@ async function importEnquiries(body) {
               createdById: r.createdById,
               branchId: r.branchId,
               customerId: r.customerId,
+              buyerId: r.buyerId || null,
               finYearId: r.finYearId,
             })),
             select: { id: true, docId: true },
@@ -1192,6 +1194,7 @@ async function importEnquiries(body) {
             if (!enquiryId) continue;
             for (const item of rec.items) {
               allChunkItems.push({
+                docId: `${rec.docId}/${item.itemOrder + 1}`,
                 enquiryId,
                 styleItemId: item.styleItemId,
                 itemGroupId: item.itemGroupId,
