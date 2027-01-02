@@ -99,6 +99,28 @@ const EnquiryApi = createApi({
       }),
       invalidatesTags: ["enquiry"],
     }),
+    getEnquiryDashboardSummary: builder.query({
+      query: ({ params } = {}) => ({
+        url: `${ENQUIRY_API}/dashboardSummary`,
+        method: "GET",
+        headers: {
+          "Content-type": "application/json; charset=UTF-8",
+        },
+        params,
+      }),
+      providesTags: ["enquiry"],
+    }),
+    getEnquiryDashboardDetails: builder.query({
+      query: ({ params } = {}) => ({
+        url: `${ENQUIRY_API}/dashboardDetails`,
+        method: "GET",
+        headers: {
+          "Content-type": "application/json; charset=UTF-8",
+        },
+        params,
+      }),
+      providesTags: ["enquiry"],
+    }),
   }),
 });
 
@@ -112,6 +134,8 @@ export const {
   useDeleteEnquiryMutation,
   useImportEnquiriesMutation,
   useSendLayoutApprovalMutation,
+  useGetEnquiryDashboardSummaryQuery,
+  useGetEnquiryDashboardDetailsQuery,
 } = EnquiryApi;
 
 export default EnquiryApi;

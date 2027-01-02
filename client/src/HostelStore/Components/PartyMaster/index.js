@@ -363,12 +363,8 @@ export default function Form({
     let newErrors = {};
 
     if (!data.name) newErrors.name = "Name is required";
-    if (!data.partyCode) newErrors.partyCode = "Party Code is required";
     if (data.active === undefined || data.active === null)
       newErrors.active = "Active Status is required";
-    if (!data.address) newErrors.address = "Address is required";
-    if (!data.city) newErrors.city = "City is required";
-    if (!data.pincode) newErrors.pincode = "Pincode is required";
 
     setErrors(newErrors);
 
@@ -1117,7 +1113,6 @@ export default function Form({
                           inputClass="h-10"
                           value={address}
                           setValue={setAddress}
-                          required={true}
                           readOnly={readOnly}
                           disabled={childRecord.current > 0}
                         />
@@ -1144,7 +1139,6 @@ export default function Form({
                             name="Pincode"
                             type="number"
                             value={pincode}
-                            required={true}
                             setValue={setPincode}
                             readOnly={readOnly}
                             disabled={childRecord.current > 0}
@@ -1241,7 +1235,6 @@ export default function Form({
                         value={gstNo}
                         setValue={setGstNo}
                         readOnly={readOnly}
-                        required={true}
                         disabled={childRecord.current > 0 || parentId || isBranch}
                         className="focus:ring-2 focus:ring-blue-100"
                       />
@@ -1713,7 +1706,6 @@ export default function Form({
                   name="Code"
                   type="text"
                   value={partyCode}
-                  required={true}
                   setValue={(val) => {
                     setPartyCode(val);
                     clearError("partyCode");
@@ -1761,7 +1753,6 @@ export default function Form({
                       setAddress(val);
                       clearError("address");
                     }}
-                    required={true}
                     readOnly={readOnly}
                     disabled={childRecord.current > 0}
                     errorClass={errorClass("address")}
@@ -1801,7 +1792,6 @@ export default function Form({
                         )}
                         country={country}
                         masterName="CITY MASTER"
-                        required={true}
                         // lastTab={activeTab}
                         value={city}
                         setValue={(val) => {
@@ -1827,7 +1817,6 @@ export default function Form({
                         name="Pincode"
                         type="pincode"
                         value={pincode}
-                        required={true}
                         setValue={(val) => {
                           setPincode(val);
                           clearError("pincode");

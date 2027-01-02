@@ -14,15 +14,19 @@ import {
 } from "chart.js";
 import { useState } from "react";
 import {
-  IndianRupee,
+  CheckCircle2,
+  Clock,
+  FileText,
   PieChart,
-  TrendingUp,
-  UserCheck,
-  UsersRound,
+  Send,
+  ShoppingBag,
+  XCircle,
 } from "lucide-react";
 import secureLocalStorage from "react-secure-storage";
 
 import { Login } from "../../pages";
+import { useGetEnquiryDashboardSummaryQuery } from "../../../redux/uniformService/EnquiryService";
+import EnquiryDashboardModal from "./EnquiryDashboardModal";
 export default function Form() {
   ChartJS.register(
     CategoryScale,
@@ -39,6 +43,26 @@ export default function Form() {
   const userId = secureLocalStorage.getItem(
     sessionStorage.getItem("sessionId") + "userId",
   );
+  const branchId = secureLocalStorage.getItem(
+    sessionStorage.getItem("sessionId") + "currentBranchId",
+  );
+
+  const [selectedCard, setSelectedCard] = useState(null);
+
+  const { data: summaryData, isLoading: isSummaryLoading } =
+    useGetEnquiryDashboardSummaryQuery(
+      { params: { branchId } },
+      { skip: !userId },
+    );
+
+  const summary = summaryData?.data || {
+    total: 0,
+    sent: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    converted: 0,
+  };
 
   const barData = {
     labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
@@ -149,39 +173,52 @@ export default function Form() {
 
   const cardsData = [
     {
-      label: "Revenue",
-      value: "$2500",
-      logo: <IndianRupee size={50} color={"#30b5fc "} />,
-      increase: true,
-      percentage: "5%",
+      type: "total",
+      label: "Total Enquiries",
+      value: summary.total,
+      logo: <FileText size={36} className="text-blue-500" />,
+      borderColor: "border-l-4 border-l-blue-500",
+      subtitle: "All recorded enquiries",
     },
     {
-      label: "Increase",
-      value: "15%",
-      logo: <TrendingUp size={50} color={"#399918"} />,
-      increase: true,
-      percentage: "15%",
+      type: "sent",
+      label: "Sent for Approval",
+      value: summary.sent,
+      logo: <Send size={36} className="text-indigo-500" />,
+      borderColor: "border-l-4 border-l-indigo-500",
+      subtitle: "Layout approval sent",
     },
     {
-      label: "Users",
-      value: 150,
-      logo: <UsersRound size={50} color={"#FF885B "} />,
-      increase: true,
-      percentage: "10%",
+      type: "pending",
+      label: "Waiting for Approval",
+      value: summary.pending,
+      logo: <Clock size={36} className="text-amber-500" />,
+      borderColor: "border-l-4 border-l-amber-500",
+      subtitle: "Pending approval action",
     },
     {
-      label: "Manufacturers ",
-      value: 50,
-      logo: <UserCheck size={50} color={"#BE5985"} />,
-      increase: true,
-      percentage: "10%",
+      type: "approved",
+      label: "Approved Enquiries",
+      value: summary.approved,
+      logo: <CheckCircle2 size={36} className="text-emerald-500" />,
+      borderColor: "border-l-4 border-l-emerald-500",
+      subtitle: "Layout approved",
     },
     {
-      label: "Vendors",
-      value: 100,
-      logo: <UserCheck size={50} color={"grey"} />,
-      increase: true,
-      percentage: "10%",
+      type: "rejected",
+      label: "Rejected Enquiries",
+      value: summary.rejected,
+      logo: <XCircle size={36} className="text-rose-500" />,
+      borderColor: "border-l-4 border-l-rose-500",
+      subtitle: "Layout rejected",
+    },
+    {
+      type: "converted",
+      label: "Converted to Order",
+      value: summary.converted,
+      logo: <ShoppingBag size={36} className="text-purple-500" />,
+      borderColor: "border-l-4 border-l-purple-500",
+      subtitle: "Linked with Order Entry",
     },
   ];
 
@@ -197,37 +234,40 @@ export default function Form() {
             </header>
 
             {/* Cards Section */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
-              {cardsData.map((card, index) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              {cardsData.map((card) => (
                 <div
-                  key={index}
-                  className="p-4 bg-white rounded-lg shadow transition-transform transform hover:scale-105 cursor-pointer"
+                  key={card.type}
+                  onClick={() =>
+                    setSelectedCard({ type: card.type, title: card.label })
+                  }
+                  className={`p-4 bg-white rounded-lg shadow ${card.borderColor} transition-transform transform hover:scale-105 cursor-pointer`}
                 >
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="text-sm text-gray-600">{card.label}</p>
-                      <h4 className="text-lg font-semibold">{card.value}</h4>
-                      <p className="mb-0 text-[11px] text-gray-500 flex items-center">
-                        {card.label === "Inactive Users" ? (
-                          <span className=" mt-0.5">Inactive Users</span>
-                        ) : (
-                          <div className="d-flex flex-wrap">
-                            <span
-                              className={`${card.increase ? "text-green-600" : "text-red-600"} fw-semibold text-xs `}
-                            >
-                              {card.increase ? "+" : "-"}
-                              {card.percentage} &nbsp;
-                            </span>
-                            <span> since last month</span>
-                          </div>
-                        )}
+                  <div className="flex justify-between items-center gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-gray-600 truncate">
+                        {card.label}
+                      </p>
+                      <h4 className="text-2xl font-bold text-gray-900 mt-1">
+                        {isSummaryLoading ? "..." : card.value}
+                      </h4>
+                      <p className="mb-0 mt-1 text-[11px] text-gray-500 truncate">
+                        {card.subtitle}
                       </p>
                     </div>
-                    <div>{card.logo}</div>
+                    <div className="shrink-0">{card.logo}</div>
                   </div>
                 </div>
               ))}
             </div>
+
+            <EnquiryDashboardModal
+              isOpen={Boolean(selectedCard)}
+              onClose={() => setSelectedCard(null)}
+              cardType={selectedCard?.type}
+              cardTitle={selectedCard?.title}
+              branchId={branchId}
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-5">
               {/* Bar Chart - Monthly Revenue */}

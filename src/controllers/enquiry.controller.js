@@ -8,6 +8,8 @@ import {
   getOrderEnquiryList as _getOrderEnquiryList,
   importEnquiries as _importEnquiries,
   sendLayout as _sendLayout,
+  getDashboardSummary as _getDashboardSummary,
+  getDashboardDetails as _getDashboardDetails,
 } from "../services/enquiry.service.js";
 
 async function get(req, res, next) {
@@ -118,6 +120,24 @@ async function sendLayout(req, res, next) {
   }
 }
 
+async function getDashboardSummary(req, res, next) {
+  try {
+    res.json(await _getDashboardSummary(req));
+  } catch (err) {
+    console.error(`Error `, err.message);
+    res.json({ statusCode: 1, message: err.message });
+  }
+}
+
+async function getDashboardDetails(req, res, next) {
+  try {
+    res.json(await _getDashboardDetails(req));
+  } catch (err) {
+    console.error(`Error `, err.message);
+    res.json({ statusCode: 1, message: err.message });
+  }
+}
+
 export {
   get,
   getOne,
@@ -127,4 +147,6 @@ export {
   getOrderEnquiryList,
   importEnquiries,
   sendLayout,
+  getDashboardSummary,
+  getDashboardDetails,
 };
