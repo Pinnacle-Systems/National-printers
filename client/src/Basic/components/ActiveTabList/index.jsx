@@ -21,6 +21,7 @@ import {
   ApprovalRuleField,
   ApprovalRuleModule,
   BankMaster,
+  Dashboard,
 } from "..";
 
 import { CLOSE_ICON, DOUBLE_NEXT_ICON } from "../../../icons";
@@ -96,6 +97,7 @@ const ActiveTabList = () => {
   });
 
   const tabs = {
+    DASHBOARD: <Dashboard />,
     "PAGE MASTER": <PageMaster />,
     "COUNTRY MASTER": <CountryMaster />,
     "STATE MASTER": <StateMaster />,
